@@ -4,6 +4,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const path = require('path');
 require('./db'); // initialise la base et les tables
+require('./demo-seed'); // comptes de démo si la base est vide (variables DEMO_*)
 const { trackProspects } = require('./activity');
 
 if (!process.env.JWT_SECRET) {

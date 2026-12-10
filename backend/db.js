@@ -1,7 +1,9 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 
-const db = new Database(path.join(__dirname, 'crm.db'));
+// Hébergeur à disque en lecture seule (Vercel) : la base va dans /tmp
+const DB_FILE = process.env.VERCEL ? '/tmp/crm.db' : path.join(__dirname, 'crm.db');
+const db = new Database(DB_FILE);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
