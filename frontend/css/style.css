@@ -1395,3 +1395,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .ap.is-admin .ap-nav a.active { background: transparent; border-color: transparent; box-shadow: none; outline: 0; }
 /* ===== bm-nav-flat : menu actif sans cadre ni bordure verte (admin + BM, à la demande de l'utilisateur) ===== */
 .ap-nav a.active { background: transparent; border-color: transparent; box-shadow: none; outline: 0; }
+/* ===== ja-clear : bouton « Vider le journal » (rouge discret, page Journal seulement) ===== */
+.ja-clear { color: #B42318; border-color: rgba(180, 35, 24, .35); }
+.ja-clear:hover:not(:disabled) { background: rgba(180, 35, 24, .08); border-color: #B42318; color: #B42318; }
