@@ -1390,3 +1390,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
   #uTable .adm-table td.adm-num::before { content: 'Prospects : '; }
   #uTable .adm-ico { width: 38px; height: 38px; }
 }
+
+/* ===== adm-nav-flat : menu admin sans cadre vert (aucun effet sur les BM) ===== */
+.ap.is-admin .ap-nav a.active { background: transparent; border-color: transparent; box-shadow: none; outline: 0; }
+/* ===== bm-nav-flat : menu actif sans cadre ni bordure verte (admin + BM, à la demande de l'utilisateur) ===== */
+.ap-nav a.active { background: transparent; border-color: transparent; box-shadow: none; outline: 0; }

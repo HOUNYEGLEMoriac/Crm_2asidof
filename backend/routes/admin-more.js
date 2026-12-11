@@ -357,4 +357,12 @@ router.delete('/users/:id', (req, res) => {
   log(req.user, 'user_delete', 'user', id, u.name, null);
   res.json({ ok: true });
 });
+// DELETE /api/admin/activity : vide le journal, mais laisse une trace de l'opération
+router.delete('/activity', (req, res) => {
+  const n = db.prepare('SELECT COUNT(*) AS n FROM activity_log').get().n;
+  db.prepare('DELETE FROM activity_log').run();
+  log(req.user, 'journal_clear', null, null, 'Journal d' + String.fromCharCode(39) + 'activité', n + ' entrée(s) supprimée(s)');
+  res.json({ ok: true, deleted: n });
+});
+
 module.exports = router;

@@ -30,6 +30,7 @@ export const adminApi = {
   setActive: (id, active) => call('POST', '/admin/users/' + id + '/active', { active }),
   resetPassword: (id, password) => call('POST', '/admin/users/' + id + '/reset-password', password ? { password } : {}),
   activity: (params) => call('GET', '/admin/activity' + qs(params)),
+  clearActivity: () => call('DELETE', '/admin/activity'),
   pending: () => call('GET', '/admin/pending'),
   overview: (range) => call('GET', '/admin/overview' + qs({ range })),
   deleteUser: (id) => call('DELETE', '/admin/users/' + id),

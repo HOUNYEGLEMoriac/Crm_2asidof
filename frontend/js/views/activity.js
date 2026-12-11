@@ -1,8 +1,9 @@
-import { esc, toast, debounce } from '../utils.js';
+import { esc, toast, debounce, confirmDialog } from '../utils.js';
 import { adminApi, fmtDateTime } from '../admin-api.js';
 
 const LABELS = {
   login: 'Connexion',
+  journal_clear: 'Journal vidé',
   prospect_create: 'Création de fiche',
   comment_add: 'Commentaire',
   export: 'Export',
@@ -37,6 +38,7 @@ export async function renderActivity(root) {
         <label class="ja-date">Du <input type="date" id="jaFrom"></label>
         <label class="ja-date">Au <input type="date" id="jaTo"></label>
         <button type="button" class="btn btn-ghost" id="jaReset">Réinitialiser</button>
+        <button type="button" class="btn btn-ghost ja-clear" id="jaClear">Vider le journal</button>
       </div>
       <div class="card ja-card" id="jaBody"></div>
     </section>`;
@@ -109,6 +111,24 @@ export async function renderActivity(root) {
     Object.assign(state, { user: '', action: '', from: '', to: '', q: '', page: 1 });
     ['jaQ', 'jaUser', 'jaAction', 'jaFrom', 'jaTo'].forEach((id) => { root.querySelector('#' + id).value = ''; });
     load();
+  });
+  root.querySelector('#jaClear').addEventListener('click', async () => {
+    const btn = root.querySelector('#jaClear');
+    btn.disabled = true;
+    try {
+      const info = await adminApi.activity({ page: 1, limit: 1 });
+      const n = Number(info.total) || 0;
+      if (!n) { toast('Le journal est déjà vide.'); return; }
+      const ok = await confirmDialog('Vider tout le journal d’activité (' + n + ' entrée' + (n > 1 ? 's' : '') + ') ? Cette action est irréversible. Une seule ligne « Journal vidé » sera conservée pour la traçabilité.', 'Vider le journal');
+      if (!ok) return;
+      const r = await adminApi.clearActivity();
+      toast((r.deleted || 0) + ' entrée(s) supprimée(s).');
+      root.querySelector('#jaReset').click();
+    } catch (e) {
+      toast(e.message || 'Impossible de vider le journal.');
+    } finally {
+      btn.disabled = false;
+    }
   });
   body.addEventListener('click', (e) => {
     const b = e.target.closest('[data-page]');
