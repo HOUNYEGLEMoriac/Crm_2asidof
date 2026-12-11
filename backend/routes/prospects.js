@@ -273,6 +273,8 @@ router.post('/:id/comments', (req, res) => {
     notifyAdmins(p.id, who + ' propose une qualification pour « ' + p.company_name + ' »');
   } else if (content.startsWith('Demande de suppression : ')) {
     notifyAdmins(p.id, who + ' demande la suppression de « ' + p.company_name + ' »');
+  } else {
+    notifyAdmins(p.id, who + ' a commenté « ' + p.company_name + ' »');
   }
   res.status(201).json(
     db.prepare(`SELECT c.id, c.content, c.created_at, c.user_id, u.name AS user_name
