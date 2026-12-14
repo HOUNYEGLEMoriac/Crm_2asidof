@@ -1,5 +1,5 @@
 import { session } from './api.js';
-import { esc, icon, footerHtml, APP_NAME, LOGO } from './utils.js';
+import { esc, icon, APP_NAME, LOGO } from './utils.js';
 import { renderLogin } from './views/login.js';
 import { renderDashboard } from './views/dashboard.js';
 import * as listModule from './views/prospects.js';
@@ -117,7 +117,7 @@ function mountShell() {
   app.innerHTML = `
     <div class="ap${isAdmin ? ' is-admin' : ''}">
       <aside class="ap-side">
-        ${isAdmin ? `<div class="adm-brandrow">${brandHtml}<span class="adm-tag">ADMIN</span></div>` : brandHtml}
+        ${isAdmin ? `<div class="adm-brandrow">${brandHtml}</div>` : brandHtml}
         <nav class="ap-nav" aria-label="Navigation principale">${side.map(link).join('')}</nav>
         <div class="ap-side-foot">
           <div class="ap-user"><span class="ap-avatar">${esc(initials(u))}</span>
@@ -133,11 +133,11 @@ function mountShell() {
           </div>
           <div class="ap-top-tools">
             <div class="nt-wrap">
-              <button class="icon-btn nt-bell" type="button" id="apBell" aria-label="Notifications" aria-expanded="false">
+              ${isAdmin ? '' : `<button class="icon-btn nt-bell" type="button" id="apBell" aria-label="Notifications" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
                 <span class="nt-count" id="apBellCount" hidden>0</span>
               </button>
-              <div class="nt-panel" id="apNotif" hidden></div>
+              <div class="nt-panel" id="apNotif" hidden></div>`}
             </div>
             <button class="icon-btn ap-burger" type="button" id="apBurger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="apDrawer">${icon('menu')}</button>
             <a class="ap-cta" href="#/prospects/new">${icon('plus')}<span>Nouveau prospect</span></a>
@@ -148,7 +148,6 @@ function mountShell() {
           </form>
         </header>
         <main class="ap-content"><div id="view"></div></main>
-        ${footerHtml()}
       </div>
       <nav class="ap-bottom" aria-label="Navigation mobile">
         ${bottomHtml}
@@ -177,7 +176,7 @@ function mountShell() {
       navigate();
     })
   );
-  initNotifications();
+  if (!isAdmin) initNotifications();
   document.getElementById('apBurger').addEventListener('click', () =>
     setMenu(!app.querySelector('.ap').classList.contains('menu-open'))
   );

@@ -273,18 +273,10 @@ router.post('/:id/comments', (req, res) => {
     .prepare('INSERT INTO comments (prospect_id, user_id, content) VALUES (?, ?, ?)')
     .run(p.id, req.user.id, content);
   db.prepare("UPDATE prospects SET updated_at = datetime('now') WHERE id = ?").run(p.id);
-  const author = db.prepare('SELECT name FROM users WHERE id = ?').get(req.user.id);
-  const who = (author && author.name) || 'Un Business Manager';
   if (isAdmin(req)) {
     if (p.owner_id && p.owner_id !== req.user.id && !content.startsWith('Motif de rejet : ')) {
       notify(p.owner_id, p.id, 'Nouveau commentaire de l’administrateur sur « ' + p.company_name + ' »');
     }
-  } else if (content.startsWith('Proposition : ')) {
-    notifyAdmins(p.id, who + ' propose une qualification pour « ' + p.company_name + ' »');
-  } else if (content.startsWith('Demande de suppression : ')) {
-    notifyAdmins(p.id, who + ' demande la suppression de « ' + p.company_name + ' »');
-  } else {
-    notifyAdmins(p.id, who + ' a commenté « ' + p.company_name + ' »');
   }
   res.status(201).json(
     db.prepare(`SELECT c.id, c.content, c.created_at, c.user_id, u.name AS user_name
