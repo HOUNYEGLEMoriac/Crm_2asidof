@@ -4,7 +4,7 @@ import { adminApi, adminTools, fmtDay } from '../admin-api.js';
 import { rejectDialog } from './validation.js';
 
 const SORTS = [['created_at:desc', 'Plus récents'], ['created_at:asc', 'Plus anciens'], ['company_name:asc', 'Entreprise (A → Z)'], ['company_name:desc', 'Entreprise (Z → A)'], ['city:asc', 'Ville (A → Z)'], ['updated_at:desc', 'Dernière modification']];
-const KEYS = ['q', 'status', 'website', 'owner', 'city', 'sector', 'from', 'to', 'archived'];
+const KEYS = ['q', 'status', 'website', 'owner', 'city', 'country', 'sector', 'from', 'to', 'archived'];
 const asList = (r) => (Array.isArray(r) ? r : (r && (r.users || r.items || r.data)) || []);
 
 function readState() {
@@ -73,6 +73,8 @@ export async function renderAdminList(root) {
           </select></label>
         <label class="al-f"><span>Secteur</span>
           <select id="alSector">${options(facets.sectors || [], state.sector, 'Tous les secteurs')}</select></label>
+        <label class="al-f"><span>Pays</span>
+          <select id="alCountry">${options(facets.countries || [], state.country, 'Tous les pays')}</select></label>
         <label class="al-f"><span>Ville</span>
           <select id="alCity">${options(facets.cities || [], state.city, 'Toutes les villes')}</select></label>
         <label class="al-f"><span>Responsable</span>
@@ -231,14 +233,14 @@ export async function renderAdminList(root) {
   }
 
   function printRows(list) {
-    const head = ['Entreprise', 'Secteur', 'Ville', 'Qualification', 'Site web', 'Responsable', 'Créée le'];
+    const head = ['Entreprise', 'Secteur', 'Pays', 'Ville', 'Qualification', 'Site web', 'Responsable', 'Créée le'];
     const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Prospects</title>
       <style>body{font-family:Arial,sans-serif;font-size:11px;color:#0A1008}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
       table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 6px;text-align:left}th{background:#e9f7e4}</style></head><body>
       <h1>2A SIDOF SERVICES — Prospects</h1>
       <p>Export du ${esc(new Date().toLocaleDateString('fr-FR'))} — ${esc(list.length)} fiche(s)</p>
       <table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>
-      ${list.map((p) => `<tr><td>${esc(p.company_name)}</td><td>${esc(p.sector || '')}</td><td>${esc(p.city || '')}</td><td>${esc(QUAL_LABELS[p.qualification_status] || '')}</td><td>${esc(WEB_LABELS[p.website_status] || '')}</td><td>${esc(p.owner_name || '')}</td><td>${esc(fmtDay(p.created_at))}</td></tr>`).join('')}
+      ${list.map((p) => `<tr><td>${esc(p.company_name)}</td><td>${esc(p.sector || '')}</td><td>${esc(p.country || '')}</td><td>${esc(p.city || '')}</td><td>${esc(QUAL_LABELS[p.qualification_status] || '')}</td><td>${esc(WEB_LABELS[p.website_status] || '')}</td><td>${esc(p.owner_name || '')}</td><td>${esc(fmtDay(p.created_at))}</td></tr>`).join('')}
       </tbody></table></body></html>`;
     const f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -257,14 +259,14 @@ export async function renderAdminList(root) {
   // Filtres
   const refilter = () => { state.page = 1; sel.clear(); load(); };
   $('alQ').addEventListener('input', debounce((e) => { state.q = e.target.value.trim(); refilter(); }, 300));
-  [['alStatus', 'status'], ['alWebsite', 'website'], ['alOwner', 'owner'], ['alSector', 'sector'], ['alCity', 'city'], ['alFrom', 'from'], ['alTo', 'to'], ['alArch', 'archived']].forEach(([id, key]) => {
+  [['alStatus', 'status'], ['alWebsite', 'website'], ['alOwner', 'owner'], ['alSector', 'sector'], ['alCountry', 'country'], ['alCity', 'city'], ['alFrom', 'from'], ['alTo', 'to'], ['alArch', 'archived']].forEach(([id, key]) => {
     $(id).addEventListener('change', (e) => { state[key] = e.target.value; refilter(); });
   });
   $('alReset').addEventListener('click', () => {
     KEYS.forEach((k) => { state[k] = ''; });
     state.sort = 'created_at';
     state.order = 'desc';
-    ['alQ', 'alStatus', 'alWebsite', 'alOwner', 'alSector', 'alCity', 'alFrom', 'alTo', 'alArch'].forEach((id) => { $(id).value = ''; });
+    ['alQ', 'alStatus', 'alWebsite', 'alOwner', 'alSector', 'alCountry', 'alCity', 'alFrom', 'alTo', 'alArch'].forEach((id) => { $(id).value = ''; });
     refilter();
   });
 

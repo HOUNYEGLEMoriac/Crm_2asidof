@@ -74,7 +74,6 @@ export async function renderDashboardAdmin(root) {
           <div class="gd-seg" role="group" aria-label="Période">
             ${RANGES.map((r) => '<button type="button" data-range="' + r[0] + '" class="' + (r[0] === range ? 'active' : '') + '">' + r[1] + '</button>').join('')}
           </div>
-          <span class="gd-note">Les cinq indicateurs, statuts, sites, performances et classements portent sur les fiches créées pendant la période.</span>
         </div>
 
         ${o.pending ? `<div class="gd-banner"><span><b>${o.pending}</b> prospect${o.pending > 1 ? 's' : ''} en attente de validation</span><a class="btn btn-primary" href="#/validation">Traiter</a></div>` : ''}

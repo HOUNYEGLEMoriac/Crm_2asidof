@@ -178,7 +178,7 @@ export async function renderProspectDetail(root, params) {
         '<div class="pd-col">' +
           '<section class="card pd-card"><h3>Informations</h3><dl class="pd-dl">' +
             row('Secteur', esc(p.sector)) +
-            row('Ville', esc(p.city)) +
+            (p.country ? row('Pays', esc(p.country)) : '') + row('Ville', esc(p.city)) +
             row('Adresse', esc(p.address)) +
             row('Responsable', esc(owner)) +
             row('Créé le', esc(formatDate(p.created_at))) +

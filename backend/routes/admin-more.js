@@ -30,6 +30,7 @@ function filters(query) {
   if (WEB.includes(query.website)) { where.push('p.website_status = ?'); params.push(query.website); }
   if (query.owner) { where.push('p.owner_id = ?'); params.push(Number(query.owner)); }
   if (query.city) { where.push('p.city LIKE ?'); params.push('%' + query.city + '%'); }
+  if (query.country) { where.push('p.country = ?'); params.push(String(query.country)); }
   if (query.sector) { where.push('p.sector LIKE ?'); params.push('%' + query.sector + '%'); }
   if (DATE_RE.test(query.from || '')) { where.push('date(p.created_at) >= ?'); params.push(query.from); }
   if (DATE_RE.test(query.to || '')) { where.push('date(p.created_at) <= ?'); params.push(query.to); }
@@ -50,6 +51,7 @@ const COLS = [
   ['ID', (r) => r.id],
   ['Entreprise', (r) => r.company_name],
   ['Secteur', (r) => r.sector],
+  ['Pays', (r) => r.country],
   ['Ville', (r) => r.city],
   ['Adresse', (r) => r.address],
   ['Contact', (r) => r.contact_name],

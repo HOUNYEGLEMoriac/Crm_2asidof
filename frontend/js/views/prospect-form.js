@@ -1,5 +1,6 @@
 import { api, session } from '../api.js';
 import { esc, QUAL_LABELS, WEB_LABELS, toast, safeUrl, confirmDialog } from '../utils.js';
+import { CITIES, COUNTRY_GROUPS } from '../countries.js';
 
 const PREFIXES = [
   ['+229', 'Bénin'], ['+33', 'France'], ['+228', 'Togo'], ['+225', "Côte d'Ivoire"], ['+221', 'Sénégal'],
@@ -66,6 +67,14 @@ export async function renderProspectForm(root, params) {
     `<option value="__other">Autre…</option></select>` +
     `<input id="sectorOther" hidden maxlength="80" placeholder="Précisez le secteur" autocomplete="off">`;
   const cityList = (facets.cities || []).map((c) => `<option value="${esc(c)}"></option>`).join('');
+  const countryNow = p.country || '';
+  const countryNames = COUNTRY_GROUPS.flatMap(([, names]) => names).sort((a, b) => a.localeCompare(b, 'fr'));
+  const countryHtml =
+    `<input id="country" value="${esc(countryNow)}" maxlength="80" list="countryList" autocomplete="off" placeholder="Choisir ou écrire un pays">` +
+    `<datalist id="countryList">${countryNames.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
+  const cityHtml =
+    `<input id="city" value="${v('city')}" maxlength="255" list="cityDatalist" autocomplete="off" placeholder="Choisir ou écrire une ville">` +
+    `<datalist id="cityDatalist"></datalist>`;
   const webOpts = Object.keys(WEB_LABELS).map((k) =>
     `<option value="${k}"${p.website_status === k ? ' selected' : ''}>${esc(WEB_LABELS[k])}</option>`).join('');
 
@@ -98,7 +107,8 @@ export async function renderProspectForm(root, params) {
           <div class="pf-grid">
             ${field('company_name', "Nom de l'entreprise", `<input id="company_name" value="${v('company_name')}" maxlength="255" autocomplete="off">`, { req: true, full: true })}
             ${field('sector', "Secteur d'activité", sectorHtml, { req: true })}
-            ${field('city', 'Ville', `<input id="city" value="${v('city')}" maxlength="255" list="cityList" autocomplete="off"><datalist id="cityList">${cityList}</datalist>`, { req: true })}
+            ${field('country', 'Pays', countryHtml)}
+            ${field('city', 'Ville', cityHtml, { req: true })}
             ${field('address', 'Adresse', `<input id="address" value="${v('address')}" maxlength="255" autocomplete="off">`, { full: true })}
             ${field('description', "Description de l'activité", `<textarea id="description" rows="3" maxlength="2000">${v('description')}</textarea>`, { full: true })}
           </div>
@@ -152,6 +162,19 @@ export async function renderProspectForm(root, params) {
     if (!sectorOther.hidden) sectorOther.focus();
   });
 
+  const countryIn = el('country');
+  const cityDl = el('cityDatalist');
+  const nk = (s) => Array.from(String(s || '').toLowerCase().normalize('NFD')).filter((c) => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')).join('');
+  const countryIndex = {};
+  Object.keys(CITIES).forEach((n) => { countryIndex[nk(n)] = n; });
+  function fillCities() {
+    const known = countryIndex[nk(countryIn.value)];
+    const list = (known ? CITIES[known] : (facets.cities || [])).slice().sort((a, b) => a.localeCompare(b, 'fr'));
+    cityDl.innerHTML = list.map((c) => `<option value="${esc(c)}"></option>`).join('');
+  }
+  countryIn.addEventListener('input', fillCities);
+  countryIn.addEventListener('change', fillCities);
+  fillCities();
   function setErr(key, msg) {
     const box = form.querySelector(`[data-err="${key}"]`);
     if (box) box.textContent = msg;
@@ -192,6 +215,7 @@ export async function renderProspectForm(root, params) {
     return {
       company_name: val('company_name'),
       sector: sectorSel.value === '__other' ? val('sectorOther') : sectorSel.value,
+      country: countryIndex[nk(val('country'))] || val('country'),
       city: val('city'),
       address: val('address'),
       description: val('description'),

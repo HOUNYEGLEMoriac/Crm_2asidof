@@ -1402,3 +1402,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .ap.is-admin .ap-logo { background: transparent; border-radius: 0; padding: 0; }
 .ap.is-admin .ap-logo img { height: 44px; filter: brightness(0) invert(1); }
 .ap.is-admin .ap-logo.is-text { color: #FFFFFF; }
+/* ===== pf-country : pays et ville liés dans le formulaire ===== */
+.pf-field #countryOther, .pf-field #cityOther { margin-top: 8px; }
+.pf-field #countryOther[hidden], .pf-field #cityOther[hidden] { display: none; }

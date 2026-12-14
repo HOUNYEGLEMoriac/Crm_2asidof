@@ -68,6 +68,7 @@ export async function renderProspects(root, _params, query = new URLSearchParams
     owner: admin ? query.get('owner') || '' : '',
     sector: query.get('sector') || '',
     city: query.get('city') || '',
+    country: query.get('country') || '',
     from: DATE_RE.test(query.get('from') || '') ? query.get('from') : '',
     to: DATE_RE.test(query.get('to') || '') ? query.get('to') : '',
     archived: query.get('archived') === '1' ? '1' : '',
@@ -96,6 +97,7 @@ export async function renderProspects(root, _params, query = new URLSearchParams
         <label class="pl-f"><span>Statut</span><select id="fStatus">${labelOpts(QUAL_LABELS, f.status, 'Tous les statuts')}</select></label>
         <label class="pl-f"><span>Situation du site</span><select id="fWebsite">${labelOpts(WEB_LABELS, f.website, 'Toutes')}</select></label>
         <label class="pl-f"><span>Secteur</span><select id="fSector">${valueOpts(facets.sectors || [], f.sector, 'Tous les secteurs')}</select></label>
+        <label class="pl-f"><span>Pays</span><select id="fCountry">${valueOpts(facets.countries || [], f.country, 'Tous les pays')}</select></label>
         <label class="pl-f"><span>Ville</span><select id="fCity">${valueOpts(facets.cities || [], f.city, 'Toutes les villes')}</select></label>
         ${ownerField}
         <label class="pl-f"><span>Ajouté depuis le</span><input type="date" id="fFrom" value="${esc(f.from)}"></label>
@@ -113,12 +115,12 @@ export async function renderProspects(root, _params, query = new URLSearchParams
   const $ = (s) => root.querySelector(s);
   const results = $('#results');
   const MAP = {
-    q: '#q', status: '#fStatus', website: '#fWebsite', sector: '#fSector', city: '#fCity',
+    q: '#q', status: '#fStatus', website: '#fWebsite', sector: '#fSector', country: '#fCountry', city: '#fCity',
     ...(admin ? { owner: '#fOwner' } : {}),
     from: '#fFrom', to: '#fTo', archived: '#fArch',
   };
   let reqId = 0;
-  const hasFilters = () => Boolean(f.q || f.status || f.website || f.owner || f.sector || f.city || f.from || f.to || f.archived);
+  const hasFilters = () => Boolean(f.q || f.status || f.website || f.owner || f.sector || f.country || f.city || f.from || f.to || f.archived);
   const isMine = () => String(f.owner) === String(me.id);
 
   function pushToControls() {
@@ -132,6 +134,7 @@ export async function renderProspects(root, _params, query = new URLSearchParams
     if (f.status) list.push(['status', `Statut : ${QUAL_LABELS[f.status] || f.status}`]);
     if (f.website) list.push(['website', `Site : ${WEB_LABELS[f.website] || f.website}`]);
     if (f.sector) list.push(['sector', `Secteur : ${cut(f.sector, 24)}`]);
+    if (f.country) list.push(['country', `Pays : ${f.country}`]);
     if (f.city) list.push(['city', `Ville : ${f.city}`]);
     if (admin && f.owner) {
       const o = users.find((u) => String(u.id) === String(f.owner));
@@ -226,7 +229,7 @@ export async function renderProspects(root, _params, query = new URLSearchParams
     try {
       const [sort, order] = f.sort.split(':');
       const res = await api.prospects.list({
-        q: f.q, status: f.status, website: f.website, owner: f.owner, sector: f.sector, city: f.city,
+        q: f.q, status: f.status, website: f.website, owner: f.owner, sector: f.sector, city: f.city, country: f.country,
         from: f.from, to: f.to, archived: f.archived, sort, order, page: f.page, limit: PAGE_SIZE,
       });
       if (my !== reqId) return;
@@ -243,7 +246,7 @@ export async function renderProspects(root, _params, query = new URLSearchParams
     }
   }
   function reset() {
-    Object.assign(f, { q: '', status: '', website: '', owner: '', sector: '', city: '', from: '', to: '', archived: '', sort: DEFAULT_SORT, page: 1 });
+    Object.assign(f, { q: '', status: '', website: '', owner: '', sector: '', city: '', country: '', from: '', to: '', archived: '', sort: DEFAULT_SORT, page: 1 });
     pushToControls();
     load();
   }
@@ -262,6 +265,7 @@ export async function renderProspects(root, _params, query = new URLSearchParams
     f.website = $('#fWebsite').value;
     f.sector = $('#fSector').value;
     f.city = $('#fCity').value;
+    f.country = $('#fCountry').value;
     if (admin) f.owner = $('#fOwner').value;
     f.from = $('#fFrom').value;
     f.to = $('#fTo').value;

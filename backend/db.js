@@ -69,7 +69,7 @@ if (!cols.includes('updated_by')) {
 // Migration : champs du nouveau formulaire (adresse, description, poste, WhatsApp)
 {
   const cols = db.prepare('PRAGMA table_info(prospects)').all().map((c) => c.name);
-  for (const name of ['address', 'description', 'contact_position', 'contact_whatsapp']) {
+  for (const name of ['address', 'description', 'contact_position', 'contact_whatsapp', 'country']) {
     if (!cols.includes(name)) db.exec('ALTER TABLE prospects ADD COLUMN ' + name + ' TEXT');
   }
 }

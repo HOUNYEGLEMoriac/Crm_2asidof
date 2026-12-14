@@ -9,7 +9,7 @@ const QUAL = ['VALIDE', 'REJETE', 'A_VERIFIER'];
 const WEB = ['INCONNU', 'INEXISTANT', 'OBSOLETE', 'FONCTIONNEL', 'EN_CONSTRUCTION'];
 const TEXT_FIELDS = [
   'company_name', 'sector', 'contact_name', 'contact_position', 'contact_email',
-  'contact_phone', 'contact_whatsapp', 'city', 'address', 'website_url',
+  'contact_phone', 'contact_whatsapp', 'city', 'country', 'address', 'website_url',
 ];
 const LONG_FIELDS = { description: 2000 };
 const TRACKED = ['qualification_status', 'website_status'];
@@ -66,7 +66,7 @@ function validate(body, { partial }) {
 
 // GET /api/prospects?q=&status=&website=&owner=&city=&sector=&from=&to=&sort=&order=&page=&limit=
 router.get('/', (req, res) => {
-  const { q, status, website, city, sector, from, to } = req.query;
+  const { q, status, website, city, country, sector, from, to } = req.query;
   // Un BM ne voit que ses fiches : le paramètre owner est ignoré pour lui
   const owner = isAdmin(req) ? req.query.owner : String(req.user.id);
   const page = Math.max(1, parseInt(req.query.page) || 1);
@@ -95,6 +95,7 @@ router.get('/', (req, res) => {
   if (owner) { where.push('p.owner_id = ?'); params.push(Number(owner)); }
   if (req.query.archived === '1') where.push('p.archived = 1'); else where.push('p.archived = 0');
   if (city) { where.push('p.city LIKE ?'); params.push(`%${city}%`); }
+  if (country) { where.push('p.country = ?'); params.push(String(country)); }
   if (sector) { where.push('p.sector LIKE ?'); params.push(`%${sector}%`); }
   if (DATE_RE.test(from || '')) { where.push('date(p.created_at) >= ?'); params.push(from); }
   if (DATE_RE.test(to || '')) { where.push('date(p.created_at) <= ?'); params.push(to); }
@@ -121,7 +122,7 @@ router.get('/facets', (req, res) => {
   const distinct = (col) =>
     db.prepare(`SELECT DISTINCT ${col} AS v FROM prospects WHERE ${col} IS NOT NULL AND ${col} <> ''${scope} ORDER BY ${col} COLLATE NOCASE`)
       .all().map((r) => r.v);
-  res.json({ sectors: distinct('sector'), cities: distinct('city') });
+  res.json({ sectors: distinct('sector'), cities: distinct('city'), countries: distinct('country') });
 });
 
 // Clé de comparaison d'un texte : minuscules, sans accents, lettres et chiffres seulement
