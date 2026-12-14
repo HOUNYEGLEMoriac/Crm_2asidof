@@ -8,7 +8,7 @@ import { renderProspectDetail } from './views/prospect-detail.js';
 import { renderUsers } from './views/users.js';
 import { renderValidation } from './views/validation.js';
 import { renderActivity } from './views/activity.js';
-import { renderDuplicates, renderDeletions } from './views/cleanup.js';
+import { renderDeletions } from './views/cleanup.js';
 import { renderAdminList } from './views/admin-list.js';
 import { renderProfile } from './views/profile.js';
 import { initNotifications } from './notifications.js';
@@ -36,7 +36,6 @@ const routes = [
   { re: /^\/users$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
   { re: /^\/team$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
   { re: /^\/activity$/, nav: '/activity', title: 'Journal d’activité', sub: 'Historique des actions effectuées sur la plateforme', render: renderActivity, admin: true },
-  { re: /^\/duplicates$/, nav: '/prospects', title: 'Doublons', sub: 'Fiches qui partagent le même numéro ou le même nom dans la même ville', render: renderDuplicates, admin: true },
   { re: /^\/deletions$/, nav: '/prospects', title: 'Demandes de suppression', sub: 'Demandes envoyées par les Business Managers', render: renderDeletions, admin: true },
 ];
 function currentRoute() {

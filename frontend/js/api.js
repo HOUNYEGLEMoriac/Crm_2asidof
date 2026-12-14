@@ -77,7 +77,7 @@ export const api = {
   prospects: {
     list: (params) => request(`/prospects${query(params)}`),
     facets: () => request('/prospects/facets'),
-    duplicates: (phone, exclude) => request(`/prospects/duplicates${query({ phone, exclude })}`),
+    duplicates: (phone, exclude, name, city) => request(`/prospects/duplicates${query({ phone, exclude, name, city })}`),
     get: (id) => request(`/prospects/${id}`),
     create: (body) => request('/prospects', { method: 'POST', body }),
     update: (id, body) => request(`/prospects/${id}`, { method: 'PUT', body }),

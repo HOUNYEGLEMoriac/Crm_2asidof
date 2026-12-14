@@ -124,19 +124,29 @@ router.get('/facets', (req, res) => {
   res.json({ sectors: distinct('sector'), cities: distinct('city') });
 });
 
-// GET /api/prospects/duplicates?phone=&exclude=
+// Clé de comparaison d'un texte : minuscules, sans accents, lettres et chiffres seulement
+function normKey(v) {
+  return Array.from(String(v || '').toLowerCase().normalize('NFD'))
+    .filter((c) => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+    .join('');
+}
+// GET /api/prospects/duplicates?phone=&name=&city=&exclude=
 // Détection sur TOUTES les fiches, mais un BM ne voit le détail que de ses propres fiches.
 router.get('/duplicates', (req, res) => {
   const key = phoneKey(req.query.phone);
-  if (!key) return res.json({ duplicates: [] });
+  const nameKey = normKey(req.query.name);
+  const cityKey = normKey(req.query.city);
+  const byName = nameKey.length >= 2 && cityKey.length >= 2;
+  if (!key && !byName) return res.json({ duplicates: [] });
   const exclude = Number(req.query.exclude) || 0;
   const rows = db
     .prepare(`SELECT p.id, p.company_name, p.city, p.owner_id, p.contact_phone, p.contact_whatsapp, u.name AS owner_name
               FROM prospects p LEFT JOIN users u ON u.id = p.owner_id
-              WHERE p.id <> ? AND (p.contact_phone IS NOT NULL OR p.contact_whatsapp IS NOT NULL)`)
+              WHERE p.id <> ?`)
     .all(exclude);
   const duplicates = rows
-    .filter((r) => phoneKey(r.contact_phone) === key || phoneKey(r.contact_whatsapp) === key)
+    .filter((r) => (key && (phoneKey(r.contact_phone) === key || phoneKey(r.contact_whatsapp) === key))
+      || (byName && normKey(r.company_name) === nameKey && normKey(r.city) === cityKey))
     .slice(0, 5)
     .map((r) => (isAdmin(req) || r.owner_id === req.user.id
       ? { id: r.id, company_name: r.company_name, city: r.city, owner_name: r.owner_name, mine: true }

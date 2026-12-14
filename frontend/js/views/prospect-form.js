@@ -1,5 +1,5 @@
 import { api, session } from '../api.js';
-import { esc, QUAL_LABELS, WEB_LABELS, toast, safeUrl } from '../utils.js';
+import { esc, QUAL_LABELS, WEB_LABELS, toast, safeUrl, confirmDialog } from '../utils.js';
 
 const PREFIXES = [
   ['+229', 'Bénin'], ['+33', 'France'], ['+228', 'Togo'], ['+225', "Côte d'Ivoire"], ['+221', 'Sénégal'],
@@ -187,8 +187,6 @@ export async function renderProspectForm(root, params) {
       warn.hidden = true;
     }
   }
-  el('phone').addEventListener('blur', checkDup);
-  el('phonePre').addEventListener('change', checkDup);
 
   function collect() {
     return {
@@ -240,6 +238,20 @@ export async function renderProspectForm(root, params) {
       body.owner_id = el('owner').value;
     }
     if (!id) body.observation = val('observation');
+    if (!id) {
+      try {
+        const ph = joinPhone(el('phonePre').value, val('phone'));
+        const phone = ph.split('').filter((c) => c >= '0' && c <= '9').length >= 8 ? ph : '';
+        const r = await api.prospects.duplicates(phone, undefined, body.company_name, body.city);
+        const list = (r && r.duplicates) || [];
+        if (list.length) {
+          const mine = list.filter((d) => d.mine);
+          const detail = mine.length ? ' : ' + mine.map((d) => '« ' + d.company_name + ' »' + (d.city ? ' (' + d.city + ')' : '') + (d.owner_name ? ', fiche de ' + d.owner_name : '')).join(' ; ') : '';
+          const ok = await confirmDialog('Une entreprise comme celle-ci existe déjà' + detail + '. Voulez-vous quand même l’enregistrer ?', 'Enregistrer quand même');
+          if (!ok) return;
+        }
+      } catch (e) { /* la vérification ne doit jamais empêcher l'enregistrement */ }
+    }
     submitBtn.disabled = true;
     submitBtn.textContent = 'Enregistrement…';
     try {

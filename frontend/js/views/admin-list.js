@@ -51,7 +51,6 @@ export async function renderAdminList(root) {
       <div class="al-top">
         <div id="alBanner"></div>
         <div class="al-tools">
-          <a class="btn btn-ghost" href="#/duplicates">Doublons</a>
           <button type="button" class="btn btn-ghost" id="alCsv">Exporter CSV</button>
           <button type="button" class="btn btn-ghost" id="alPdf">Exporter PDF</button>
           <a class="btn btn-primary" href="#/prospects/new">Nouveau prospect</a>
