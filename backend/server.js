@@ -28,6 +28,7 @@ app.use('/api/prospects', auth, noAssistante, trackProspects, require('./routes/
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/admin', require('./routes/admin-more'));
 app.use('/api/calendar', require('./routes/calendar'));
+app.use('/api/clients', require('./routes/clients'));
 app.use('/api/lists', require('./routes/lists'));
 app.use('/api', require('./routes/extras'));
 app.use('/api/stats', auth, noAssistante, require('./routes/stats'));

@@ -1,4 +1,5 @@
 import { api, session } from '../api.js';
+import { clientsApi } from '../clients-api.js';
 import {
   esc, icon, toast, QUAL_LABELS, WEB_LABELS, FIELD_LABELS,
   formatDate, formatDateTime, whatsappLink, safeUrl, confirmDialog,
@@ -77,6 +78,10 @@ export async function renderProspectDetail(root, params) {
   const id = Number(params[0]);
   const me = session.user || {};
   let p = normalize(await api.prospects.get(id));
+  let clientId = null;
+  if (me.role === 'admin') {
+    try { clientId = (await clientsApi.byProspect(id)).client_id; } catch { clientId = null; }
+  }
   let busy = false;
 
   function draw() {
@@ -158,6 +163,11 @@ export async function renderProspectDetail(root, params) {
         }).join('') + '</ul>'
       : '<p class="muted">Aucun changement de statut enregistré.</p>';
 
+    const convBlock = (isAdmin && (clientId || p.qualification_status === 'VALIDE'))
+      ? '<div class="pd-sep"></div>' + (clientId
+        ? '<a class="btn btn-ghost pd-line pd-full" href="#/clients/' + clientId + '">Voir le client</a>'
+        : '<button type="button" class="btn btn-primary pd-line pd-full" data-convert>Convertir en client</button>')
+      : '';
     const archPill = p.archived ? '<span class="pd-pill pd-w">Archivé</span>' : '';
     const archBlock = '<div class="pd-sep"></div><button type="button" class="btn btn-ghost pd-line pd-full" data-archive="' + (p.archived ? '0' : '1') + '">' + (p.archived ? 'Restaurer ce prospect' : 'Archiver ce prospect') + '</button>';
     root.innerHTML =
@@ -207,7 +217,7 @@ export async function renderProspectDetail(root, params) {
             statusBlock +
             '<div class="field" style="margin-top:16px"><label for="webSel">Situation du site Internet</label>' +
             '<select id="webSel">' + webOpts + '</select></div>' +
-            archBlock + dangerBlock +
+            convBlock + archBlock + dangerBlock +
           '</section>' +
           '<section class="card pd-card"><h3>Historique des statuts</h3>' + history + '</section>' +
         '</div>' +
@@ -259,6 +269,22 @@ export async function renderProspectDetail(root, params) {
         okLabel: 'Envoyer la demande',
       });
       if (r) act(() => api.prospects.addComment(id, PREFIX_DEL + r.text), 'Demande de suppression enregistrée');
+      return;
+    }
+    if (e.target.closest('[data-convert]')) {
+      if (busy) return;
+      if (!(await confirmDialog('Convertir « ' + p.company_name + ' » en client ? Une fiche client sera créée à partir des informations actuelles du prospect. Les deux fiches vivront ensuite séparément.', 'Convertir'))) return;
+      busy = true;
+      try {
+        const r = await clientsApi.fromProspect(id);
+        toast('Client créé');
+        location.hash = '#/clients/' + r.client.id;
+      } catch (err) {
+        toast(err.message, 'error');
+        try { clientId = (await clientsApi.byProspect(id)).client_id; draw(); } catch { /* rien */ }
+      } finally {
+        busy = false;
+      }
       return;
     }
     const ar = e.target.closest('[data-archive]');

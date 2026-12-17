@@ -101,4 +101,6 @@ require('./migrate-assistante')(db);
 // Personnes concernées par un rendez-vous (voir migrate-guests.js)
 require('./migrate-guests')(db);
 
+// Clients (voir migrate-clients.js)
+require('./migrate-clients')(db);
 module.exports = db;

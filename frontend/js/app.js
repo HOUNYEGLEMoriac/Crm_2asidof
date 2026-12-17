@@ -14,6 +14,7 @@ import { renderProfile } from './views/profile.js';
 import { initNotifications } from './notifications.js';
 import { adminApi } from './admin-api.js';
 import { renderCalendar } from './views/calendar.js';
+import { renderClientList, renderClientDetail, renderClientForm } from './views/clients.js';
 const pick = (mod) => Object.values(mod).find((v) => typeof v === 'function');
 const renderList = pick(listModule);
 const renderForm = pick(formModule);
@@ -36,6 +37,10 @@ const routes = [
   { re: /^\/calendar$/, nav: '/calendar', title: 'Calendrier',
     sub: (u) => (u && u.role === 'bm' ? 'Vos rendez-vous, visibles par l’administration et l’assistante' : 'Rendez-vous de toute l’équipe, mis à jour pour tous'),
     render: renderCalendar },
+  { re: /^\/clients$/, nav: '/clients', title: 'Clients', sub: 'Fiches clients communes à l’administration et à l’assistante', render: renderClientList },
+  { re: /^\/clients\/new$/, nav: '/clients', title: 'Nouveau client', render: renderClientForm },
+  { re: /^\/clients\/(\d+)$/, nav: '/clients', title: 'Fiche client', render: renderClientDetail },
+  { re: /^\/clients\/(\d+)\/edit$/, nav: '/clients', title: 'Modifier le client', render: renderClientForm },
   { re: /^\/profile$/, nav: '/profile', title: 'Mon profil', render: renderProfile },
   { re: /^\/users$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
   { re: /^\/team$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
@@ -104,8 +109,9 @@ function mountShell() {
       ];
   const calIcon = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
   const calItem = ['/calendar', '#/calendar', 'Calendrier', calIcon];
-  if (isAssist) side.splice(0, side.length, calItem);
-  else if (isAdmin) side.splice(3, 0, calItem);
+  const cliItem = ['/clients', '#/clients', 'Clients', '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>'];
+  if (isAssist) side.splice(0, side.length, calItem, cliItem);
+  else if (isAdmin) side.splice(3, 0, calItem, cliItem);
   else side.push(calItem);
   const drawerSide = isAdmin ? side.concat([['/prospects/new', '#/prospects/new', 'Nouveau prospect', 'plus']]) : side;
   const link = ([nav, href, label, ic, badge]) =>
@@ -228,7 +234,8 @@ async function navigate() {
     if (m) { route = r; params = m.slice(1); break; }
   }
   if (!route) { location.replace('#/dashboard'); return; }
-  if (u.role === 'assistante' && !['/calendar', '/profile'].includes(route.nav)) { location.replace('#/calendar'); return; }
+  if (u.role === 'assistante' && !['/calendar', '/clients', '/profile'].includes(route.nav)) { location.replace('#/calendar'); return; }
+  if (route.nav === '/clients' && u.role === 'bm') { location.replace('#/dashboard'); return; }
   if (route.admin && u.role !== 'admin') { location.replace('#/dashboard'); return; }
   const id = ++navId;
   const navKey = route.nav;
