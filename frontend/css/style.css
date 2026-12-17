@@ -1498,3 +1498,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .cal-topt:disabled{color:#b8beb5;cursor:not-allowed}
 /* cal-fix-6 : jour passé */
 .cal-past{margin:10px 0;color:#6b7568;font-size:14px}
+/* cal-fix-7 : personnes concernées */
+.cal-dialog .cal-guests{max-height:140px;overflow-y:auto;border:1px solid rgba(0,0,0,.12);border-radius:12px;padding:6px 12px;background:#fff}
+.cal-dialog .cal-guest{display:flex;align-items:center;gap:8px;padding:6px 0;margin:0;font-weight:400;cursor:pointer}
+.cal-dialog .cal-guest input{width:auto;flex:none;margin:0}
+/* cal-fix-8 : rendez-vous où l on est invité */
+.cal-invited{color:#157A00;font-weight:600}

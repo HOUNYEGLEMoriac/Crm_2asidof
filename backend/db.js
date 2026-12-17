@@ -98,5 +98,7 @@ if (!cols.includes('updated_by')) {
 }
 // Rôle « assistante » + table des rendez-vous (voir migrate-assistante.js)
 require('./migrate-assistante')(db);
+// Personnes concernées par un rendez-vous (voir migrate-guests.js)
+require('./migrate-guests')(db);
 
 module.exports = db;

@@ -49,9 +49,9 @@ export function card(a, me) {
     : '';
   const btn = (act, label, cls) => '<button type="button" class="btn ' + (cls || 'btn-ghost') +
     ' btn-sm" data-act="' + act + '" data-id="' + a.id + '">' + label + '</button>';
-  const actions = [btn('edit', 'Modifier')];
-  actions.push(a.status === 'planifie' ? btn('done', 'Terminé') : btn('restore', 'Rétablir'));
-  if (a.status !== 'annule') actions.push(btn('cancel', 'Annuler'));
+  const actions = a.is_guest ? [] : [btn('edit', 'Modifier')];
+  if (!a.is_guest) actions.push(a.status === 'planifie' ? btn('done', 'Terminé') : btn('restore', 'Rétablir'));
+  if (!a.is_guest && a.status !== 'annule') actions.push(btn('cancel', 'Annuler'));
   if (me.role === 'admin') actions.push(btn('delete', 'Supprimer', 'btn-danger'));
   return '<article class="cal-card is-' + esc(a.status) + '">' +
     '<div class="cal-time"><strong>' + esc(a.start_time) + '</strong><span>' + esc(a.end_time) + '</span></div>' +
@@ -59,6 +59,8 @@ export function card(a, me) {
     '<div class="cal-head"><strong class="cal-ttl">' + esc(a.title) + '</strong>' +
     '<span class="cal-st cal-st-' + esc(a.status) + '">' + (STATUS[a.status] || '') + '</span></div>' +
     '<div class="cal-meta">' + esc(TYPES[a.type] || a.type) + ' · ' + esc(a.owner_name) + '</div>' +
+    (a.is_guest ? '<div class="cal-meta cal-invited">Invité(e) · responsable : ' + esc(a.owner_name) + '</div>' : '') +
+    (a.guests && a.guests.length ? '<div class="cal-meta">Avec : ' + a.guests.map((g) => esc(g.name)).join(', ') + '</div>' : '') +
     (a.location ? '<div class="cal-meta">Lieu : ' + esc(a.location) + '</div>' : '') +
     (prospect ? '<div class="cal-meta">Prospect : ' + prospect + '</div>' : '') +
     (a.notes ? '<p class="cal-notes">' + esc(a.notes) + '</p>' : '') +

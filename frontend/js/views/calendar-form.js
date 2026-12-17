@@ -126,6 +126,8 @@ export function openForm({ appt, date, people, onSaved }) {
           <input id="cfEnd" name="end_time" type="hidden" value="${esc(a.end_time)}"><div class="cal-tw"><input type="text" readonly class="cal-tbtn" id="cfEndB" aria-label="Heure de fin" autocomplete="off"><svg class="cal-tclock" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div></div>
         ${staff ? `<div class="field cal-full"><label for="cfOwner">Collaborateur concerné *</label>
           <select id="cfOwner" name="owner_id">${ownerOpts}</select></div>` : ''}
+        ${staff ? `<div class="field cal-full"><label>Autres personnes concernées (facultatif)</label>
+          <div class="cal-guests" id="cfGuests"></div></div>` : ''}
         ${canLink ? `<div class="field cal-full"><label for="cfProspect">Fiche prospect liée (facultatif)</label>
           <select id="cfProspect" name="prospect_id"><option value="">Aucune</option></select></div>` : ''}
         <div class="field cal-full"><label for="cfLoc">Lieu</label>
@@ -158,6 +160,25 @@ export function openForm({ appt, date, people, onSaved }) {
     sel.value = current ? String(current) : '';
   }
   const ownerSel = dlg.querySelector('#cfOwner');
+const guestBox = dlg.querySelector('#cfGuests');
+const picked = new Set((a.guests || []).map((g) => g.id));
+function drawGuests() {
+  if (!guestBox) return;
+  const oid = ownerSel ? Number(ownerSel.value) : me.id;
+  picked.delete(oid);
+  const rows = people.filter((p) => p.id !== oid).map((p) =>
+    '<label class="cal-guest"><input type="checkbox" value="' + p.id + '"' + (picked.has(p.id) ? ' checked' : '') + '> ' + esc(personLabel(p)) + '</label>');
+  guestBox.innerHTML = rows.length ? rows.join('') : '<span class="cal-meta">Aucun autre collaborateur.</span>';
+}
+if (guestBox) {
+  guestBox.addEventListener('change', (ev) => {
+    const c = ev.target;
+    if (c.type !== 'checkbox') return;
+    if (c.checked) picked.add(Number(c.value)); else picked.delete(Number(c.value));
+  });
+  if (ownerSel) ownerSel.addEventListener('change', drawGuests);
+  drawGuests();
+}
   loadProspects(ownerSel ? Number(ownerSel.value) : me.id, a.prospect_id);
   if (ownerSel) ownerSel.addEventListener('change', () => loadProspects(Number(ownerSel.value), ''));
 
@@ -217,6 +238,7 @@ if (!(isEdit && d1 === a.date && s1 === a.start_time) && isPast(d1, tot(s1))) {
       location: f.get('location'), notes: f.get('notes'),
     };
     if (staff) body.owner_id = Number(f.get('owner_id'));
+      if (staff) body.guest_ids = Array.from(picked);
     if (canLink) body.prospect_id = f.get('prospect_id') || null;
     const btn = form.querySelector('[type="submit"]');
     btn.disabled = true;
@@ -226,7 +248,7 @@ if (!(isEdit && d1 === a.date && s1 === a.start_time) && isPast(d1, tot(s1))) {
       toast(isEdit ? 'Rendez-vous modifié.' : 'Rendez-vous créé.');
       if (r.conflicts && r.conflicts.length) {
         toast('Attention : chevauchement avec ' + r.conflicts.map((c) =>
-          '« ' + c.title + ' » (' + c.start_time + '-' + c.end_time + ')').join(', '), 'error');
+          (c.person ? c.person + ' : ' : '') + '« ' + c.title + ' » (' + c.start_time + '-' + c.end_time + ')').join(', '), 'error');
       }
       onSaved(r.appointment);
     } catch (err) {
