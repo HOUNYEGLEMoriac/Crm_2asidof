@@ -72,6 +72,7 @@ export async function renderClientDetail(root, params) {
         '<div><h2 class="cl-title">' + esc(c.name) + '</h2><div class="cl-pills">' + typePill(c.type) + statusPill(c.status) + '</div></div>' +
         '<div class="cl-btns">' +
           '<a class="btn btn-ghost" href="#/clients/' + c.id + '/edit">' + icon('edit') + ' Modifier</a>' +
+          (archived ? '' : '<a class="btn btn-primary" href="#/quotes/new?client=' + c.id + '">Nouveau devis</a>') +
           (tel ? '<a class="btn btn-ghost" href="tel:' + esc(tel) + '">Appeler</a>' : '') +
           (wa ? '<a class="btn btn-whatsapp" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer">' + icon('message') + ' WhatsApp</a>' : '') +
           '<button type="button" class="btn btn-ghost" data-status="' + (archived ? 'actif' : 'archive') + '">' + (archived ? 'Désarchiver' : 'Archiver') + '</button>' +

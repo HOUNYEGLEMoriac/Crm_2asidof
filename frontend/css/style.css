@@ -1543,3 +1543,22 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .cl-dup ul{margin:8px 0;padding-left:18px}
 .cl-dup a{color:#157A00;font-weight:600}
 @media (max-width:900px){.cl-grid{grid-template-columns:1fr}.cl-dl>div{grid-template-columns:1fr;gap:2px}.cl-bar .btn{width:100%;justify-content:center}}
+
+/* ===== Devis (préfixe qt-) ===== */
+.qt-r{text-align:right;white-space:nowrap}
+.qt-pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#EEF0EC;color:#5a6b55}
+.qt-pill.qt-envoye{background:#E3F0FF;color:#1F5FA8}
+.qt-pill.qt-accepte{background:#EAF7E5;color:#157A00}
+.qt-pill.qt-refuse{background:#FDE8E8;color:#A12222}
+.qt-pill.qt-expire{background:#FFF4DC;color:#8A5A00}
+.qt-pill.qt-annule{background:#EEF0EC;color:#7a857a;text-decoration:line-through}
+.qt-cancel{margin-top:16px;border:1px solid #F2C9C9}
+.qt-lines{width:100%;min-width:720px;border-collapse:collapse;font-size:14px}
+.qt-lines th{text-align:left;padding:8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#5a6b55;background:#F5F8F3;border-bottom:1px solid #E3EBDF}
+.qt-lines td{padding:6px 8px;border-bottom:1px solid #EEF3EA;vertical-align:middle}
+.qt-lines input{width:100%;padding:8px 10px;border:1px solid #D9E3D5;border-radius:8px;font:inherit;background:#fff;color:#0A1008}
+.qt-lines input:focus{outline:2px solid #24C402;outline-offset:1px}
+.qt-lines td:nth-child(1){width:38%}
+.qt-tot{margin:16px 0 0 auto;max-width:320px;display:grid;gap:6px}
+.qt-tot>div{display:flex;justify-content:space-between;gap:16px}
+.qt-tot .qt-grand{border-top:2px solid #0A1008;padding-top:8px;font-size:16px}
