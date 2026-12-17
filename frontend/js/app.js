@@ -16,6 +16,7 @@ import { adminApi } from './admin-api.js';
 import { renderCalendar } from './views/calendar.js';
 import { renderClientList, renderClientDetail, renderClientForm } from './views/clients.js';
 import { renderQuoteList, renderQuoteDetail, renderQuoteForm } from './views/quotes.js';
+import { renderContractList, renderContractDetail, renderContractForm } from './views/contracts.js';
 const pick = (mod) => Object.values(mod).find((v) => typeof v === 'function');
 const renderList = pick(listModule);
 const renderForm = pick(formModule);
@@ -46,6 +47,10 @@ const routes = [
   { re: /^\/quotes\/new$/, nav: '/quotes', title: 'Nouveau devis', render: renderQuoteForm },
   { re: /^\/quotes\/(\d+)$/, nav: '/quotes', title: 'Fiche devis', render: renderQuoteDetail },
   { re: /^\/quotes\/(\d+)\/edit$/, nav: '/quotes', title: 'Modifier le devis', render: renderQuoteForm },
+  { re: /^\/contracts$/, nav: '/contracts', title: 'Contrats', sub: 'Contrats communs à l’administration et à l’assistante', render: renderContractList },
+  { re: /^\/contracts\/new$/, nav: '/contracts', title: 'Nouveau contrat', render: renderContractForm },
+  { re: /^\/contracts\/(\d+)$/, nav: '/contracts', title: 'Fiche contrat', render: renderContractDetail },
+  { re: /^\/contracts\/(\d+)\/edit$/, nav: '/contracts', title: 'Modifier le contrat', render: renderContractForm },
   { re: /^\/profile$/, nav: '/profile', title: 'Mon profil', render: renderProfile },
   { re: /^\/users$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
   { re: /^\/team$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
@@ -116,8 +121,9 @@ function mountShell() {
   const calItem = ['/calendar', '#/calendar', 'Calendrier', calIcon];
   const cliItem = ['/clients', '#/clients', 'Clients', '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>'];
   const devItem = ['/quotes', '#/quotes', 'Devis', '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>'];
-  if (isAssist) side.splice(0, side.length, calItem, cliItem, devItem);
-  else if (isAdmin) side.splice(3, 0, calItem, cliItem, devItem);
+  const ctrItem = ['/contracts', '#/contracts', 'Contrats', '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/></svg>'];
+  if (isAssist) side.splice(0, side.length, calItem, cliItem, devItem, ctrItem);
+  else if (isAdmin) side.splice(3, 0, calItem, cliItem, devItem, ctrItem);
   else side.push(calItem);
   const drawerSide = isAdmin ? side.concat([['/prospects/new', '#/prospects/new', 'Nouveau prospect', 'plus']]) : side;
   const link = ([nav, href, label, ic, badge]) =>
@@ -240,8 +246,8 @@ async function navigate() {
     if (m) { route = r; params = m.slice(1); break; }
   }
   if (!route) { location.replace('#/dashboard'); return; }
-  if (u.role === 'assistante' && !['/calendar', '/clients', '/quotes', '/profile'].includes(route.nav)) { location.replace('#/calendar'); return; }
-  if ((route.nav === '/clients' || route.nav === '/quotes') && u.role === 'bm') { location.replace('#/dashboard'); return; }
+  if (u.role === 'assistante' && !['/calendar', '/clients', '/quotes', '/contracts', '/profile'].includes(route.nav)) { location.replace('#/calendar'); return; }
+  if ((route.nav === '/clients' || route.nav === '/quotes' || route.nav === '/contracts') && u.role === 'bm') { location.replace('#/dashboard'); return; }
   if (route.admin && u.role !== 'admin') { location.replace('#/dashboard'); return; }
   const id = ++navId;
   const navKey = route.nav;

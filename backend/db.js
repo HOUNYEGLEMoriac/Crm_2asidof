@@ -105,4 +105,6 @@ require('./migrate-guests')(db);
 require('./migrate-clients')(db);
 // Devis et numérotation (voir migrate-quotes.js)
 require('./migrate-quotes')(db);
+// Contrats (voir migrate-contracts.js)
+require('./migrate-contracts')(db);
 module.exports = db;

@@ -1562,3 +1562,25 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .qt-tot{margin:16px 0 0 auto;max-width:320px;display:grid;gap:6px}
 .qt-tot>div{display:flex;justify-content:space-between;gap:16px}
 .qt-tot .qt-grand{border-top:2px solid #0A1008;padding-top:8px;font-size:16px}
+
+/* ===== Contrats (préfixe ct-) ===== */
+.ct-r{text-align:right;white-space:nowrap}
+.ct-period{white-space:nowrap}
+.ct-pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#EEF0EC;color:#5a6b55}
+.ct-pill.ct-actif{background:#EAF7E5;color:#157A00}
+.ct-pill.ct-echu{background:#FFF4DC;color:#8A5A00}
+.ct-pill.ct-termine{background:#E3F0FF;color:#1F5FA8}
+.ct-pill.ct-resilie{background:#FDE8E8;color:#A12222}
+.ct-pill.ct-annule{background:#EEF0EC;color:#7a857a;text-decoration:line-through}
+.ct-reason{margin-top:16px;border:1px solid #F2C9C9}
+.ct-clauses{white-space:pre-wrap;margin:0;line-height:1.6}
+
+/* ===== Menu latéral défilable (logo et déconnexion fixes) ===== */
+.ap .ap-side > .ap-brand, .ap .ap-side > .adm-brandrow { flex: none; }
+.ap .ap-side .ap-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ap-line) transparent; }
+.ap .ap-side .ap-side-foot { flex: none; }
+@media (max-width: 900px) {
+  .ap .ap-drawer-head { flex: none; }
+  .ap .ap-drawer-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain; }
+  .ap .ap-drawer > .ap-logout { flex: none; }
+}

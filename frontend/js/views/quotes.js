@@ -1,5 +1,6 @@
 import { quotesApi } from '../quotes-api.js';
 import { clientsApi } from '../clients-api.js';
+import { contractsApi } from '../contracts-api.js';
 import { session } from '../api.js';
 import { esc, icon, toast, confirmDialog, debounce } from '../utils.js';
 
@@ -97,6 +98,14 @@ export async function renderQuoteDetail(root, params) {
   let d = await quotesApi.get(id);
   let busy = false;
   let cancelOpen = false;
+  let ctr = null;
+  async function loadCtr() {
+    ctr = null;
+    if (d.status === 'accepte') {
+      try { const l = await contractsApi.list('', '', '', d.id); ctr = l[0] || null; } catch { ctr = null; }
+    }
+  }
+  await loadCtr();
   function draw() {
     const ds = d.display_status;
     const nLinked = (d.linked ? d.linked.contracts + d.linked.invoices : 0);
@@ -106,6 +115,7 @@ export async function renderQuoteDetail(root, params) {
     if (ds === 'envoye') btn.push('<button type="button" class="btn btn-primary" data-st="accepte">Devis accepté</button>');
     if (ds === 'envoye' || ds === 'expire') btn.push('<button type="button" class="btn btn-ghost" data-st="refuse">Devis refusé</button>');
     if (['brouillon', 'envoye', 'expire'].includes(ds) || (ds === 'accepte' && !nLinked)) btn.push('<button type="button" class="btn btn-ghost" data-cancel-open>Annuler le devis</button>');
+    if (ds === 'accepte') btn.push(ctr ? '<a class="btn btn-ghost" href="#/contracts/' + ctr.id + '">Voir le contrat ' + esc(ctr.number) + '</a>' : '<button type="button" class="btn btn-primary" data-mkctr>Créer le contrat</button>');
     btn.push('<button type="button" class="btn btn-ghost" data-print>Imprimer / PDF</button>');
     if (me.role === 'admin' && ds === 'brouillon') btn.push('<button type="button" class="btn btn-danger" data-del>Supprimer le brouillon</button>');
     let banner = '';
@@ -155,6 +165,21 @@ export async function renderQuoteDetail(root, params) {
     }
   }
   root.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-mkctr]')) {
+      if (busy) return;
+      if (!(await confirmDialog('Créer un contrat (brouillon) à partir du devis ' + d.number + ' ?', 'Créer'))) return;
+      busy = true;
+      try {
+        const c = await contractsApi.fromQuote(d.id);
+        toast('Contrat créé : ' + c.number);
+        location.hash = '#/contracts/' + c.id;
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        busy = false;
+      }
+      return;
+    }
     if (e.target.closest('[data-print]')) { printQuote(d); return; }
     if (e.target.closest('[data-cancel-open]')) { cancelOpen = true; draw(); const t = root.querySelector('#qtReason'); if (t) t.focus(); return; }
     if (e.target.closest('[data-cancel-close]')) { cancelOpen = false; draw(); return; }
