@@ -61,6 +61,7 @@ export function initNotifications() {
     close();
     load();
     if (it.dataset.pid) location.hash = '#/prospects/' + it.dataset.pid;
+    else if ((it.textContent || '').toLowerCase().includes('rendez-vous')) location.hash = '#/calendar';
   });
 
   const onDoc = () => {

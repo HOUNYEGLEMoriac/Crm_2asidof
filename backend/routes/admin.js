@@ -44,7 +44,7 @@ router.put('/users/:id', (req, res) => {
   const role = req.body.role !== undefined ? req.body.role : u.role;
   if (!name || name.length > 100) return res.status(400).json({ error: 'Nom invalide' });
   if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'Email invalide' });
-  if (!['admin', 'bm'].includes(role)) return res.status(400).json({ error: 'Rôle invalide' });
+  if (!['admin', 'bm', 'assistante'].includes(role)) return res.status(400).json({ error: 'Rôle invalide' });
   if (email !== u.email && one('SELECT 1 FROM users WHERE email = ? AND id <> ?', email, id)) {
     return res.status(409).json({ error: 'Cet email existe déjà' });
   }

@@ -2,7 +2,7 @@ import { session } from '../api.js';
 import { esc, toast, confirmDialog } from '../utils.js';
 import { adminApi, initials, fmtDateTime, genPassword } from '../admin-api.js';
 
-const ROLES = { admin: 'Administrateur', bm: 'Business Manager' };
+const ROLES = { admin: 'Administrateur', bm: 'Business Manager', assistante: 'Assistante de direction' };
 const SVG = {
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   plus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -131,6 +131,8 @@ export async function renderUsers(root) {
               <span><strong>Business Manager</strong><small>Saisit et suit ses propres prospects sur le terrain</small></span></label>
             <label class="adm-role-card"><input type="radio" name="role" value="admin" ${role === 'admin' ? 'checked' : ''} ${self ? 'disabled' : ''}>
               <span><strong>Administrateur</strong><small>Supervise l’équipe, valide les fiches et gère les comptes</small></span></label>
+            <label class="adm-role-card"><input type="radio" name="role" value="assistante" ${role === 'assistante' ? 'checked' : ''} ${self ? 'disabled' : ''}>
+              <span><strong>Assistante de direction</strong><small>Gère le calendrier des rendez-vous de toute l’équipe</small></span></label>
             ${self ? '<small class="muted">Vous ne pouvez pas modifier votre propre rôle.</small>' : ''}
           </fieldset>
           ${isEdit ? '' : `

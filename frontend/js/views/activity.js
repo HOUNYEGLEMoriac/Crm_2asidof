@@ -4,6 +4,12 @@ import { adminApi, fmtDateTime } from '../admin-api.js';
 const LABELS = {
   login: 'Connexion',
   journal_clear: 'Journal vidé',
+  appointment_create: 'Rendez-vous créé',
+  appointment_update: 'Rendez-vous modifié',
+  appointment_cancel: 'Rendez-vous annulé',
+  appointment_done: 'Rendez-vous terminé',
+  appointment_restore: 'Rendez-vous rétabli',
+  appointment_delete: 'Rendez-vous supprimé',
   prospect_create: 'Création de fiche',
   comment_add: 'Commentaire',
   export: 'Export',

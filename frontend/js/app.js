@@ -13,6 +13,7 @@ import { renderAdminList } from './views/admin-list.js';
 import { renderProfile } from './views/profile.js';
 import { initNotifications } from './notifications.js';
 import { adminApi } from './admin-api.js';
+import { renderCalendar } from './views/calendar.js';
 const pick = (mod) => Object.values(mod).find((v) => typeof v === 'function');
 const renderList = pick(listModule);
 const renderForm = pick(formModule);
@@ -32,6 +33,9 @@ const routes = [
   { re: /^\/prospects\/new$/, nav: '/prospects/new', title: 'Nouveau prospect', render: renderForm },
   { re: /^\/prospects\/(\d+)$/, nav: '/prospects', title: 'Fiche prospect', render: renderProspectDetail },
   { re: /^\/prospects\/(\d+)\/edit$/, nav: '/prospects', title: 'Modifier le prospect', render: renderForm },
+  { re: /^\/calendar$/, nav: '/calendar', title: 'Calendrier',
+    sub: (u) => (u && u.role === 'bm' ? 'Vos rendez-vous, visibles par l’administration et l’assistante' : 'Rendez-vous de toute l’équipe, mis à jour pour tous'),
+    render: renderCalendar },
   { re: /^\/profile$/, nav: '/profile', title: 'Mon profil', render: renderProfile },
   { re: /^\/users$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
   { re: /^\/team$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
@@ -81,7 +85,8 @@ window.addEventListener('pending:refresh', refreshPending);
 function mountShell() {
   const u = session.user || {};
   const isAdmin = u.role === 'admin';
-  const roleLabel = isAdmin ? 'Administrateur' : 'Business Manager';
+  const isAssist = u.role === 'assistante';
+  const roleLabel = isAdmin ? 'Administrateur' : isAssist ? 'Assistante de direction' : 'Business Manager';
   const checkIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="22" height="22"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>';
   const journalIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="22" height="22"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>';
   const side = isAdmin
@@ -97,12 +102,20 @@ function mountShell() {
         ['/prospects', '#/prospects', 'Mes prospects', 'briefcase'],
         ['/prospects/new', '#/prospects/new', 'Nouveau prospect', 'plus'],
       ];
+  const calIcon = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+  const calItem = ['/calendar', '#/calendar', 'Calendrier', calIcon];
+  if (isAssist) side.splice(0, side.length, calItem);
+  else if (isAdmin) side.splice(3, 0, calItem);
+  else side.push(calItem);
   const drawerSide = isAdmin ? side.concat([['/prospects/new', '#/prospects/new', 'Nouveau prospect', 'plus']]) : side;
   const link = ([nav, href, label, ic, badge]) =>
     `<a href="${href}" data-nav="${nav}">${ic.charAt(0) === '<' ? ic : icon(ic)}<span>${label}</span>${badge ? '<em class="adm-badge" data-pending hidden>0</em>' : ''}</a>`;
   const second = link(['/prospects', '#/prospects', isAdmin ? 'Prospects' : 'Mes fiches', 'briefcase']);
   const fourth = `<a href="#/prospects?status=A_VERIFIER" data-nav="/verify">${checkIcon}<span>À vérifier</span></a>`;
-  const bottomHtml = isAdmin
+  const bottomHtml = isAssist
+    ? `<a href="#/calendar" data-nav="/calendar">${calIcon}<span>Calendrier</span></a>
+        <button type="button" class="ap-more" data-menu-open aria-label="Menu">${icon('menu')}<span>Menu</span></button>`
+    : isAdmin
     ? `<a href="#/dashboard" data-nav="/dashboard">${icon('grid')}<span>Accueil</span></a>
         ${second}
         <a href="#/validation" data-nav="/validation">${checkIcon}<span>Validation</span><em class="adm-badge" data-pending hidden>0</em></a>
@@ -115,7 +128,7 @@ function mountShell() {
         <button type="button" class="ap-more" data-search-open aria-label="Rechercher">${icon('search')}<span>Recherche</span></button>`;
   const brandHtml = `<a class="ap-brand" href="#/dashboard" aria-label="Accueil ${esc(APP_NAME)}"><span class="ap-logo"><img src="${LOGO}" alt="${esc(APP_NAME)}"></span></a>`;
   app.innerHTML = `
-    <div class="ap${isAdmin ? ' is-admin' : ''}">
+    <div class="ap${isAdmin ? ' is-admin' : ''}${isAssist ? ' is-assist' : ''}">
       <aside class="ap-side">
         ${isAdmin ? `<div class="adm-brandrow">${brandHtml}</div>` : brandHtml}
         <nav class="ap-nav" aria-label="Navigation principale">${side.map(link).join('')}</nav>
@@ -133,7 +146,7 @@ function mountShell() {
           </div>
           <div class="ap-top-tools">
             <div class="nt-wrap">
-              ${isAdmin ? '' : `<button class="icon-btn nt-bell" type="button" id="apBell" aria-label="Notifications" aria-expanded="false">
+              ${isAdmin || isAssist ? '' : `<button class="icon-btn nt-bell" type="button" id="apBell" aria-label="Notifications" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
                 <span class="nt-count" id="apBellCount" hidden>0</span>
               </button>
@@ -176,7 +189,7 @@ function mountShell() {
       navigate();
     })
   );
-  if (!isAdmin) initNotifications();
+  if (!isAdmin && !isAssist) initNotifications();
   document.getElementById('apBurger').addEventListener('click', () =>
     setMenu(!app.querySelector('.ap').classList.contains('menu-open'))
   );
@@ -215,6 +228,7 @@ async function navigate() {
     if (m) { route = r; params = m.slice(1); break; }
   }
   if (!route) { location.replace('#/dashboard'); return; }
+  if (u.role === 'assistante' && !['/calendar', '/profile'].includes(route.nav)) { location.replace('#/calendar'); return; }
   if (route.admin && u.role !== 'admin') { location.replace('#/dashboard'); return; }
   const id = ++navId;
   const navKey = route.nav;

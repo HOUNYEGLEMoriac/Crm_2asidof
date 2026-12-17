@@ -53,7 +53,7 @@ router.post('/users', auth, adminOnly, (req, res) => {
   const name = String(req.body.name || '').trim();
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
-  const role = req.body.role === 'admin' ? 'admin' : 'bm';
+  const role = ['admin', 'assistante'].includes(req.body.role) ? req.body.role : 'bm';
   if (!name || !/^\S+@\S+\.\S+$/.test(email) || password.length < 8) {
     return res.status(400).json({ error: 'Nom, email valide et mot de passe (8 caractères min) requis' });
   }

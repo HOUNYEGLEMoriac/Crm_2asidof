@@ -344,6 +344,8 @@ router.delete('/users/:id', (req, res) => {
   if (f) used.push(f + ' fiche(s)');
   if (c) used.push(c + ' commentaire(s)');
   if (h) used.push(h + ' changement(s) de statut');
+  const ra = db.prepare('SELECT COUNT(*) AS n FROM appointments WHERE owner_id = ?').get(id).n;
+  if (ra) used.push(ra + ' rendez-vous');
   if (used.length) {
     return res.status(409).json({ error: 'Suppression impossible : ce compte est lié à ' + used.join(', ') + '. Désactivez-le plutôt.' });
   }

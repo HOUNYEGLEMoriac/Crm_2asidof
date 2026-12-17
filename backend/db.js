@@ -96,4 +96,7 @@ if (!cols.includes('updated_by')) {
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
 }
+// Rôle « assistante » + table des rendez-vous (voir migrate-assistante.js)
+require('./migrate-assistante')(db);
+
 module.exports = db;

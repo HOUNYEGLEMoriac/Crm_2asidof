@@ -6,6 +6,10 @@ const path = require('path');
 require('./db'); // initialise la base et les tables
 require('./demo-seed'); // comptes de démo si la base est vide (variables DEMO_*)
 const { trackProspects } = require('./activity');
+const { auth } = require('./middleware/auth');
+// L'assistante n'a accès ni aux prospects ni aux statistiques commerciales
+const noAssistante = (req, res, next) =>
+  req.user && req.user.role === 'assistante' ? res.status(403).json({ error: 'Accès refusé' }) : next();
 
 if (!process.env.JWT_SECRET) {
   console.error('JWT_SECRET manquant dans .env');
@@ -20,12 +24,13 @@ app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', require('./routes/auth'));
-app.use('/api/prospects', trackProspects, require('./routes/prospects'));
+app.use('/api/prospects', auth, noAssistante, trackProspects, require('./routes/prospects'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/admin', require('./routes/admin-more'));
+app.use('/api/calendar', require('./routes/calendar'));
 app.use('/api/lists', require('./routes/lists'));
 app.use('/api', require('./routes/extras'));
-app.use('/api/stats', require('./routes/stats'));
+app.use('/api/stats', auth, noAssistante, require('./routes/stats'));
 
 // 404 pour les routes API inconnues
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route introuvable' }));
