@@ -212,7 +212,7 @@ export async function renderContractForm(root, params, query) {
           clients.map((c) => '<option value="' + c.id + '"' + (c.id === selId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>' +
         '<div class="field"><label for="c_subject">Objet *</label><input id="c_subject" maxlength="200" value="' + esc(cur ? cur.subject : '') + '"></div>' +
         '<div class="field"><label for="c_start">Date de début *</label><input id="c_start" type="date" value="' + esc(start) + '"></div>' +
-        '<div class="field"><label for="c_end">Date de fin *</label><input id="c_end" type="date" value="' + esc(end) + '"></div>' +
+        '<div class="field"><label for="c_end">Date de fin *</label><input id="c_end" type="date" min="' + esc(start) + '" value="' + esc(end) + '"></div>' +
         '<div class="field"><label for="c_amount">Montant TTC (FCFA) *</label><input id="c_amount" type="number" min="0" step="1" value="' + esc(cur ? cur.amount : '') + '"></div>' +
         hint +
       '</div>' +
@@ -222,10 +222,32 @@ export async function renderContractForm(root, params, query) {
       '<a class="btn btn-ghost" href="#/contracts' + (cur ? '/' + cur.id : '') + '">Annuler</a></div>' +
     '</form>';
   const form = root.querySelector('#ctForm');
+  const startEl = root.querySelector('#c_start');
+  const endEl = root.querySelector('#c_end');
+  const syncEndMin = () => {
+    const v = startEl.value;
+    if (v) {
+      endEl.min = v;
+      if (endEl.value && endEl.value < v) endEl.value = v;
+    } else {
+      endEl.removeAttribute('min');
+    }
+  };
+  startEl.addEventListener('change', syncEndMin);
+  endEl.addEventListener('change', () => {
+    if (startEl.value && endEl.value && endEl.value < startEl.value) {
+      endEl.value = startEl.value;
+      toast('La date de fin ne peut pas précéder la date de début.', 'error');
+    }
+  });
+  syncEndMin();
   let busy = false;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
+    const startVal = root.querySelector('#c_start').value;
+    const endVal = root.querySelector('#c_end').value;
+    if (endVal < startVal) { toast('La date de fin ne peut pas précéder la date de début.', 'error'); return; }
     const amount = root.querySelector('#c_amount').value;
     if (amount === '') { toast('Indiquez le montant.', 'error'); return; }
     const body = {

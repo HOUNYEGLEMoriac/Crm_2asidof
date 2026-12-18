@@ -281,7 +281,7 @@ export async function renderQuoteForm(root, params, query) {
           clients.map((c) => '<option value="' + c.id + '"' + (c.id === selId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>' +
         '<div class="field"><label for="q_subject">Objet du devis</label><input id="q_subject" maxlength="200" value="' + esc(cur ? cur.subject : '') + '"></div>' +
         '<div class="field"><label for="q_issue">Date d’émission *</label><input id="q_issue" type="date" value="' + esc(issue) + '"></div>' +
-        '<div class="field"><label for="q_valid">Valable jusqu’au *</label><input id="q_valid" type="date" value="' + esc(cur ? cur.valid_until : addDays(issue, 30)) + '"></div>' +
+        '<div class="field"><label for="q_valid">Valable jusqu’au *</label><input id="q_valid" type="date" min="' + esc(issue) + '" value="' + esc(cur ? cur.valid_until : addDays(issue, 30)) + '"></div>' +
       '</div>' +
       (clients.length ? '' : '<p class="muted">Aucun client actif. <a href="#/clients/new">Créez d’abord un client</a>.</p>') +
       '<h3 style="margin:22px 0 10px">Lignes</h3>' +
@@ -293,6 +293,25 @@ export async function renderQuoteForm(root, params, query) {
       '<a class="btn btn-ghost" href="#/quotes' + (cur ? '/' + cur.id : '') + '">Annuler</a></div>' +
     '</form>';
   const form = root.querySelector('#qtForm');
+  const issueEl = root.querySelector('#q_issue');
+  const validEl = root.querySelector('#q_valid');
+  const syncValidMin = () => {
+    const v = issueEl.value;
+    if (v) {
+      validEl.min = v;
+      if (validEl.value && validEl.value < v) validEl.value = v;
+    } else {
+      validEl.removeAttribute('min');
+    }
+  };
+  issueEl.addEventListener('change', syncValidMin);
+  validEl.addEventListener('change', () => {
+    if (issueEl.value && validEl.value && validEl.value < issueEl.value) {
+      validEl.value = issueEl.value;
+      toast('La date de validité ne peut pas précéder la date d’émission.', 'error');
+    }
+  });
+  syncValidMin();
   const tbody = root.querySelector('#qtRows');
   const drawRows = () => { tbody.innerHTML = lines.map(rowHtml).join(''); drawTotals(); };
   function drawTotals() {
@@ -330,6 +349,9 @@ export async function renderQuoteForm(root, params, query) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
+    const issueVal = root.querySelector('#q_issue').value;
+    const validVal = root.querySelector('#q_valid').value;
+    if (validVal < issueVal) { toast('La date de validité ne peut pas précéder la date d’émission.', 'error'); return; }
     const body = {
       client_id: locked ? cur.client_id : root.querySelector('#q_client').value,
       subject: root.querySelector('#q_subject').value,
