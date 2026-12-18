@@ -3,7 +3,7 @@ const db = require('../db');
 const { auth } = require('../middleware/auth');
 let bcrypt;
 try { bcrypt = require('bcrypt'); } catch (e) { bcrypt = require('bcryptjs'); }
-require('../notify');
+const { materializeFor } = require('../notify');
 
 // ---- Profil ----
 router.get('/account', auth, (req, res) => {
@@ -41,8 +41,9 @@ router.put('/account/password', auth, (req, res) => {
 
 // ---- Notifications ----
 router.get('/notifications', auth, (req, res) => {
+  try { materializeFor(req.user); } catch (e) { /* non bloquant */ }
   const items = db
-    .prepare(`SELECT id, prospect_id, message, is_read, created_at FROM notifications
+    .prepare(`SELECT id, prospect_id, message, link, is_read, created_at FROM notifications
               WHERE user_id = ? ORDER BY id DESC LIMIT 30`)
     .all(req.user.id);
   const unread = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0').get(req.user.id).n;

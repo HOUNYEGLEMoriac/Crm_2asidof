@@ -4,6 +4,7 @@ const db = require('../db');
 const { auth, adminOnly } = require('../middleware/auth');
 const { log } = require('../activity');
 const nextNumber = require('../numbering');
+const { notifyStaff } = require('../notify');
 const router = express.Router();
 router.use(auth);
 // Admin et assistante uniquement.
@@ -205,6 +206,9 @@ router.post('/:id/status', (req, res) => {
     if (to === 'accepte' && cur.valid_until < t) return res.status(400).json({ error: 'Ce devis a expiré le ' + fr(cur.valid_until) + '. Prolongez sa validité (Modifier) avant de l’accepter.' });
     db.prepare("UPDATE quotes SET status = ?, updated_at = datetime('now') WHERE id = ?").run(to, id);
     log(req.user, to === 'accepte' ? 'quote_accept' : 'quote_refuse', 'quote', id, cur.number, money(cur.total_ttc));
+    if (to === 'accepte') {
+      try { notifyStaff('Devis ' + cur.number + ' accepté — prêt pour contrat/facture', '#/quotes/' + id, null, req.user.id); } catch (e) { /* non bloquant */ }
+    }
   } else if (to === 'annule') {
     const reason = s(req.body.reason, 300);
     if (!reason) return res.status(400).json({ error: 'Indiquez le motif de l’annulation.' });

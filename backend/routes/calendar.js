@@ -124,7 +124,7 @@ function allConflicts(ownerId, guestIds, date, start, end, excludeId) {
 
 function tell(actor, ownerId, text) {
   if (!ownerId || ownerId === actor.id) return;
-  try { notify(ownerId, null, text + ' (par ' + actor.name + ')'); } catch (e) { /* non bloquant */ }
+  try { notify(ownerId, null, text + ' (par ' + actor.name + ')', '#/calendar'); } catch (e) { /* non bloquant */ }
 }
 
 // Liste (BM : uniquement ses rendez-vous ; staff : tous, filtre owner possible)

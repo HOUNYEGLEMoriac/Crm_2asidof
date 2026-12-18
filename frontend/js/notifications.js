@@ -15,7 +15,7 @@ export function initNotifications() {
     btn.setAttribute('aria-label', unread ? 'Notifications (' + unread + ' non lues)' : 'Notifications');
     const list = items.length
       ? items.map((n) =>
-          '<button type="button" class="nt-item' + (n.is_read ? '' : ' is-new') + '" data-nid="' + n.id + '" data-pid="' + (n.prospect_id || '') + '">' +
+          '<button type="button" class="nt-item' + (n.is_read ? '' : ' is-new') + '" data-nid="' + n.id + '" data-pid="' + (n.prospect_id || '') + '" data-link="' + esc(n.link || '') + '">' +
           '<span class="nt-msg">' + esc(n.message) + '</span>' +
           '<small>' + esc(formatDateTime(n.created_at)) + '</small></button>'
         ).join('')
@@ -60,7 +60,8 @@ export function initNotifications() {
     try { await api.notifications.read(it.dataset.nid); } catch (err) { /* ignoré */ }
     close();
     load();
-    if (it.dataset.pid) location.hash = '#/prospects/' + it.dataset.pid;
+    if (it.dataset.link) location.hash = it.dataset.link;
+    else if (it.dataset.pid) location.hash = '#/prospects/' + it.dataset.pid;
     else if ((it.textContent || '').toLowerCase().includes('rendez-vous')) location.hash = '#/calendar';
   });
 

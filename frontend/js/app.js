@@ -174,11 +174,11 @@ function mountShell() {
           </div>
           <div class="ap-top-tools">
             <div class="nt-wrap">
-              ${isAdmin || isAssist ? '' : `<button class="icon-btn nt-bell" type="button" id="apBell" aria-label="Notifications" aria-expanded="false">
+              <button class="icon-btn nt-bell" type="button" id="apBell" aria-label="Notifications" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
                 <span class="nt-count" id="apBellCount" hidden>0</span>
               </button>
-              <div class="nt-panel" id="apNotif" hidden></div>`}
+              <div class="nt-panel" id="apNotif" hidden></div>
             </div>
             <button class="icon-btn ap-burger" type="button" id="apBurger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="apDrawer">${icon('menu')}</button>
             <a class="ap-cta" href="#/prospects/new">${icon('plus')}<span>Nouveau prospect</span></a>
@@ -217,7 +217,7 @@ function mountShell() {
       navigate();
     })
   );
-  if (!isAdmin && !isAssist) initNotifications();
+  initNotifications();
   document.getElementById('apBurger').addEventListener('click', () =>
     setMenu(!app.querySelector('.ap').classList.contains('menu-open'))
   );

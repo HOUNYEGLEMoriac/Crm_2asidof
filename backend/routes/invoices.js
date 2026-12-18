@@ -7,6 +7,7 @@ const nextNumber = require('../numbering');
 const company = require('../company');
 const { calcLine, parseItems, totals } = require('../lines');
 const { today, addDays, fr } = require('../dates');
+const { notifyStaff } = require('../notify');
 const router = express.Router();
 router.use(auth);
 // Admin et assistante uniquement.
@@ -268,6 +269,7 @@ router.post('/:id/payments', h((req, res) => {
     return { cur, before: disp(cur, paid, t), after: disp(cur, paid + amount, t), left: balance - amount };
   }).immediate();
   log(req.user, 'payment_add', 'invoice', id, out.cur.number, money(amount) + ' — ' + METHODS[method] + (reference ? ' (réf. ' + reference + ')' : '') + ' — reste ' + money(out.left) + ' — statut : ' + out.before + ' → ' + out.after);
+  try { notifyStaff('Paiement de ' + money(amount) + ' sur ' + out.cur.number + ' — reste ' + money(out.left), '#/invoices/' + id, null, req.user.id); } catch (e) { /* non bloquant */ }
   res.status(201).json(detail(id));
 }));
 
