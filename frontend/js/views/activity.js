@@ -41,6 +41,7 @@ const LABELS = {
   export: 'Export',
   merge: 'Fusion de fiches',
   settings_update: 'Paramètres modifiés',
+  settings_company_update: 'Société modifiée',
   user_create: 'Création de compte',
   delete_request_refuse: 'Suppression refusée',
   bulk_status: 'Statut modifié (groupé)',

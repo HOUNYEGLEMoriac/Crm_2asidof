@@ -299,10 +299,18 @@ function cleanList(v) {
   }
   return out.slice(0, 200);
 }
+function readCompany() {
+  const o = {};
+  for (const k of ['name', 'address', 'phone', 'email', 'ifu', 'rccm']) {
+    o[k] = getSetting('company_' + k) || '';
+  }
+  return o;
+}
 const currentSettings = () => ({
   session_hours: Math.min(72, Math.max(1, Number(getSetting('session_hours')) || 8)),
   sectors: readList('sectors'),
   cities: readList('cities'),
+  company: readCompany(),
 });
 
 router.get('/settings', (req, res) => res.json(currentSettings()));
@@ -322,6 +330,17 @@ router.put('/settings', (req, res) => {
       setSetting(k, JSON.stringify(list));
       changed.push(k === 'sectors' ? 'secteurs' : 'villes');
     }
+  }
+  if (req.body.company && typeof req.body.company === 'object') {
+    const c = req.body.company;
+    const compChanged = [];
+    for (const k of ['name', 'address', 'phone', 'email', 'ifu', 'rccm']) {
+      if (c[k] !== undefined) {
+        setSetting('company_' + k, String(c[k]).trim().slice(0, 200));
+        compChanged.push(k);
+      }
+    }
+    if (compChanged.length) log(req.user, 'settings_company_update', 'settings', null, null, 'Champs : ' + compChanged.join(', '));
   }
   if (changed.length) log(req.user, 'settings_update', 'settings', null, null, changed.join(', '));
   res.json(currentSettings());
