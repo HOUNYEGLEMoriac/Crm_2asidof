@@ -1584,3 +1584,29 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
   .ap .ap-drawer-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain; }
   .ap .ap-drawer > .ap-logout { flex: none; }
 }
+/* ===== Factures et paiements (préfixe fa-) ===== */
+.fa-r{text-align:right;white-space:nowrap}
+.fa-tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid #D9E3D5}
+.fa-tab{padding:10px 16px;font-weight:600;color:#5a6b55;text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
+.fa-tab:hover{color:#157A00}
+.fa-tab.fa-on{color:#157A00;border-bottom-color:#24C402}
+.fa-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:8px}
+.fa-kpi{background:#fff;border:1px solid #D9E3D5;border-radius:12px;padding:14px 16px;display:grid;gap:4px}
+.fa-kpi span{font-size:13px;color:#5a6b55}
+.fa-kpi strong{font-size:20px;font-family:Sora,Inter,sans-serif;color:#0A1008}
+.fa-kpi small{font-size:12px;color:#5a6b55}
+.fa-kpi.fa-late{border-color:#F2C9C9;background:#FDF3F3}
+.fa-kpi.fa-late strong{color:#A12222}
+.fa-note{margin:0 0 14px;font-size:12px}
+.fa-dt{display:flex;align-items:center;gap:6px;font-size:14px;color:#5a6b55}
+.fa-dt input{padding:10px 12px;border:1px solid #D9E3D5;border-radius:10px;background:#fff;font:inherit;color:#0A1008}
+.fa-dt input:focus{outline:2px solid #24C402;outline-offset:1px}
+.fa-pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#EEF0EC;color:#5a6b55}
+.fa-pill.fa-emise{background:#E3F0FF;color:#1F5FA8}
+.fa-pill.fa-partielle{background:#FFF4DC;color:#8A5A00}
+.fa-pill.fa-payee{background:#EAF7E5;color:#157A00}
+.fa-pill.fa-en_retard{background:#FDE8E8;color:#A12222}
+.fa-pill.fa-annulee{background:#EEF0EC;color:#7a857a;text-decoration:line-through}
+.fa-pill.fa-brouillon_annule{background:#EEF0EC;color:#7a857a;text-decoration:line-through}
+@media (max-width:900px){.fa-totals{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.fa-totals{grid-template-columns:1fr}.fa-tab{padding:10px 12px}}

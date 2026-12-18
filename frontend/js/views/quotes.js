@@ -1,6 +1,7 @@
 import { quotesApi } from '../quotes-api.js';
 import { clientsApi } from '../clients-api.js';
 import { contractsApi } from '../contracts-api.js';
+import { invoicesApi } from '../invoices-api.js';
 import { session } from '../api.js';
 import { esc, icon, toast, confirmDialog, debounce } from '../utils.js';
 
@@ -106,6 +107,14 @@ export async function renderQuoteDetail(root, params) {
     }
   }
   await loadCtr();
+  let invs = [];
+  async function loadInv() {
+    invs = [];
+    if (d.status === 'accepte') {
+      try { invs = (await invoicesApi.list('', '', '', d.id)).rows || []; } catch { invs = []; }
+    }
+  }
+  await loadInv();
   function draw() {
     const ds = d.display_status;
     const nLinked = (d.linked ? d.linked.contracts + d.linked.invoices : 0);
@@ -116,6 +125,11 @@ export async function renderQuoteDetail(root, params) {
     if (ds === 'envoye' || ds === 'expire') btn.push('<button type="button" class="btn btn-ghost" data-st="refuse">Devis refusé</button>');
     if (['brouillon', 'envoye', 'expire'].includes(ds) || (ds === 'accepte' && !nLinked)) btn.push('<button type="button" class="btn btn-ghost" data-cancel-open>Annuler le devis</button>');
     if (ds === 'accepte') btn.push(ctr ? '<a class="btn btn-ghost" href="#/contracts/' + ctr.id + '">Voir le contrat ' + esc(ctr.number) + '</a>' : '<button type="button" class="btn btn-primary" data-mkctr>Créer le contrat</button>');
+    if (ds === 'accepte') {
+      if (invs.length === 1) btn.push('<a class="btn btn-ghost" href="#/invoices/' + invs[0].id + '">Voir la facture ' + esc(invs[0].number || ('Brouillon #' + invs[0].id)) + '</a>');
+      else if (invs.length > 1) btn.push('<a class="btn btn-ghost" href="#/invoices">Voir les factures (' + invs.length + ')</a>');
+      btn.push('<button type="button" class="btn btn-primary" data-mkinv>Créer une facture</button>');
+    }
     btn.push('<button type="button" class="btn btn-ghost" data-print>Imprimer / PDF</button>');
     if (me.role === 'admin' && ds === 'brouillon') btn.push('<button type="button" class="btn btn-danger" data-del>Supprimer le brouillon</button>');
     let banner = '';
@@ -173,6 +187,21 @@ export async function renderQuoteDetail(root, params) {
         const c = await contractsApi.fromQuote(d.id);
         toast('Contrat créé : ' + c.number);
         location.hash = '#/contracts/' + c.id;
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        busy = false;
+      }
+      return;
+    }
+    if (e.target.closest('[data-mkinv]')) {
+      if (busy) return;
+      if (!(await confirmDialog('Créer une facture (brouillon) à partir du devis ' + d.number + ' ?', 'Créer'))) return;
+      busy = true;
+      try {
+        const f = await invoicesApi.fromQuote(d.id);
+        toast('Brouillon de facture créé');
+        location.hash = '#/invoices/' + f.id;
       } catch (err) {
         toast(err.message, 'error');
       } finally {

@@ -31,6 +31,7 @@ app.use('/api/calendar', require('./routes/calendar'));
 app.use('/api/clients', require('./routes/clients'));
 app.use('/api/quotes', require('./routes/quotes'));
 app.use('/api/contracts', require('./routes/contracts'));
+app.use('/api/invoices', require('./routes/invoices'));
 app.use('/api/lists', require('./routes/lists'));
 app.use('/api', require('./routes/extras'));
 app.use('/api/stats', auth, noAssistante, require('./routes/stats'));

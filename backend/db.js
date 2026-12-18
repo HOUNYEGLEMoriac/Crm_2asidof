@@ -107,4 +107,6 @@ require('./migrate-clients')(db);
 require('./migrate-quotes')(db);
 // Contrats (voir migrate-contracts.js)
 require('./migrate-contracts')(db);
+// Factures, lignes et paiements (voir migrate-invoices.js)
+require('./migrate-invoices')(db);
 module.exports = db;
