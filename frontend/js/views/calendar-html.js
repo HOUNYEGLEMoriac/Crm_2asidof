@@ -84,3 +84,47 @@ export function listHtml(items, me) {
   });
   return '<div class="cal-list">' + out + '</div>';
 }
+
+export function weekRange(sel) {
+  const d = new Date(sel + 'T00:00:00');
+  const dow = (d.getDay() + 6) % 7;
+  const mon = new Date(d);
+  mon.setDate(d.getDate() - dow);
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const x = new Date(mon);
+    x.setDate(mon.getDate() + i);
+    days.push(ymd(x));
+  }
+  return { from: days[0], to: days[6], days };
+}
+
+export function weekLabel(sel) {
+  const r = weekRange(sel);
+  const a = r.from.split('-').map(Number);
+  const b = r.to.split('-').map(Number);
+  const mA = MONTHS[a[1] - 1];
+  const mB = MONTHS[b[1] - 1];
+  if (a[0] === b[0] && a[1] === b[1]) return 'Semaine du ' + a[2] + ' au ' + b[2] + ' ' + mA.toLowerCase() + ' ' + a[0];
+  if (a[0] === b[0]) return 'Semaine du ' + a[2] + ' ' + mA.toLowerCase() + ' au ' + b[2] + ' ' + mB.toLowerCase() + ' ' + a[0];
+  return 'Semaine du ' + a[2] + ' ' + mA.toLowerCase() + ' ' + a[0] + ' au ' + b[2] + ' ' + mB.toLowerCase() + ' ' + b[0];
+}
+
+export function weekHtml(state, items) {
+  const r = weekRange(state.sel);
+  const today = ymd(new Date());
+  const byDay = {};
+  items.forEach((a) => { (byDay[a.date] = byDay[a.date] || []).push(a); });
+  const cols = r.days.map((d) => {
+    const dt = new Date(d + 'T00:00:00');
+    const dow = DAYS[(dt.getDay() + 6) % 7];
+    const list = byDay[d] || [];
+    return '<div class="cal-w-col' + (d === today ? ' is-today' : '') + (d === state.sel ? ' is-sel' : '') + '">' +
+      '<div class="cal-w-head"><span>' + dow + '</span><strong>' + dt.getDate() + '</strong></div>' +
+      '<button type="button" class="cal-w-body" data-day="' + d + '" aria-label="' + dt.getDate() + ' ' + MONTHS[dt.getMonth()] + ', ' + list.length + ' rendez-vous">' +
+        (list.length ? list.map(chip).join('') : '<span class="cal-w-empty">—</span>') +
+      '</button>' +
+    '</div>';
+  }).join('');
+  return '<div class="cal-w">' + cols + '</div>';
+}

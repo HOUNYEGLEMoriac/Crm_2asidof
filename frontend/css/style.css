@@ -1498,6 +1498,22 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .cal-topt:disabled{color:#b8beb5;cursor:not-allowed}
 /* cal-fix-6 : jour passé */
 .cal-past{margin:10px 0;color:#6b7568;font-size:14px}
+/* Vue semaine */
+.cal-w{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-w-col{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.cal-w-col.is-sel{outline:2px solid var(--primary);outline-offset:-2px}
+.cal-w-head{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;background:var(--bg);border-bottom:1px solid var(--border);font-size:.75rem;color:var(--muted)}
+.cal-w-head strong{font-size:.95rem;color:var(--text)}
+.cal-w-col.is-today .cal-w-head strong{background:var(--primary);color:var(--on-primary);border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center}
+.cal-w-body{border:0;background:transparent;text-align:left;padding:6px;display:flex;flex-direction:column;gap:4px;cursor:pointer;min-height:120px;font:inherit;color:var(--text);flex:1}
+.cal-w-body:hover{background:var(--accent-soft)}
+.cal-w-empty{font-size:.72rem;color:var(--muted)}
+@media (max-width:900px){
+  .cal-w{gap:3px}
+  .cal-w-body{min-height:56px;padding:4px}
+  .cal-w-col .cal-chip{display:block;font-size:.6rem;padding:1px 2px}
+  .cal-w-col .cal-more{display:none}
+}
 /* cal-fix-7 : personnes concernées */
 .cal-dialog .cal-guests{max-height:140px;overflow-y:auto;border:1px solid rgba(0,0,0,.12);border-radius:12px;padding:6px 12px;background:#fff}
 .cal-dialog .cal-guest{display:flex;align-items:center;gap:8px;padding:6px 0;margin:0;font-weight:400;cursor:pointer}

@@ -3,7 +3,7 @@ import { session } from '../api.js';
 import { calendarApi } from '../calendar-api.js';
 import { esc, toast, confirmDialog } from '../utils.js';
 import { openForm, personLabel } from './calendar-form.js';
-import { MONTHS, pad, ymd, monthHtml, dayHtml, listHtml } from './calendar-html.js';
+import { MONTHS, pad, ymd, monthHtml, dayHtml, listHtml, weekHtml, weekRange, weekLabel } from './calendar-html.js';
 
 const now = new Date();
 // L'état est conservé quand on quitte puis revient sur la page
@@ -37,6 +37,7 @@ export async function renderCalendar(root) {
           ${ownerFilter}
           <div class="cal-switch" role="group" aria-label="Affichage">
             <button type="button" data-mode="month">Mois</button>
+            <button type="button" data-mode="week">Semaine</button>
             <button type="button" data-mode="list">Liste</button>
           </div>
           <button type="button" class="btn btn-primary btn-sm" data-act="new">Nouveau rendez-vous</button>
@@ -51,23 +52,29 @@ export async function renderCalendar(root) {
   const $ = (id) => root.querySelector('#' + id);
 
   function paint() {
-    $('calTitle').textContent = MONTHS[state.m] + ' ' + state.y;
+    $('calTitle').textContent = state.mode === 'week' ? weekLabel(state.sel) : MONTHS[state.m] + ' ' + state.y;
     root.querySelectorAll('[data-mode]').forEach((b) => {
       const on = b.dataset.mode === state.mode;
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', String(on));
     });
     $('calBody').classList.toggle('is-list', state.mode === 'list');
-    $('calMain').innerHTML = state.mode === 'month' ? monthHtml(state, items) : listHtml(items, me);
+    $('calMain').innerHTML = state.mode === 'month' ? monthHtml(state, items) : state.mode === 'week' ? weekHtml(state, items) : listHtml(items, me);
     const day = $('calDay');
-    day.hidden = state.mode !== 'month';
-    if (state.mode === 'month') day.innerHTML = dayHtml(items, state.sel, me);
+    day.hidden = state.mode === 'list';
+    if (state.mode !== 'list') day.innerHTML = dayHtml(items, state.sel, me);
   }
 
   async function load() {
     const my = ++seq;
-    const from = state.y + '-' + pad(state.m + 1) + '-01';
-    const to = state.y + '-' + pad(state.m + 1) + '-' + pad(new Date(state.y, state.m + 1, 0).getDate());
+    let from, to;
+    if (state.mode === 'week') {
+      const r = weekRange(state.sel);
+      from = r.from; to = r.to;
+    } else {
+      from = state.y + '-' + pad(state.m + 1) + '-01';
+      to = state.y + '-' + pad(state.m + 1) + '-' + pad(new Date(state.y, state.m + 1, 0).getDate());
+    }
     let data = [];
     try { data = await calendarApi.list(from, to, state.owner); } catch (err) { toast(err.message, 'error'); }
     if (my !== seq) return;
@@ -114,15 +121,42 @@ export async function renderCalendar(root) {
     if (!t || !root.contains(t)) return;
     if (t.dataset.day) {
       state.sel = t.dataset.day;
+      const sd = new Date(state.sel + 'T00:00:00');
+      state.y = sd.getFullYear();
+      state.m = sd.getMonth();
       paint();
       if (window.innerWidth < 900) $('calDay').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
     }
-    if (t.dataset.mode) { state.mode = t.dataset.mode; paint(); return; }
+    if (t.dataset.mode) { state.mode = t.dataset.mode; await load(); return; }
     const act = t.dataset.act;
-    if (act === 'prev') { const d = new Date(state.y, state.m - 1, 1); goMonth(d.getFullYear(), d.getMonth()); return; }
-    if (act === 'next') { const d = new Date(state.y, state.m + 1, 1); goMonth(d.getFullYear(), d.getMonth()); return; }
-    if (act === 'today') { const d = new Date(); goMonth(d.getFullYear(), d.getMonth()); return; }
+    if (act === 'prev' || act === 'next') {
+      if (state.mode === 'week') {
+        const d = new Date(state.sel + 'T00:00:00');
+        d.setDate(d.getDate() + (act === 'prev' ? -7 : 7));
+        state.sel = ymd(d);
+        state.y = d.getFullYear();
+        state.m = d.getMonth();
+        await load();
+        return;
+      }
+      const d = new Date(state.y, state.m + (act === 'prev' ? -1 : 1), 1);
+      goMonth(d.getFullYear(), d.getMonth());
+      return;
+    }
+    if (act === 'today') {
+      if (state.mode === 'week') {
+        const d = new Date();
+        state.sel = ymd(d);
+        state.y = d.getFullYear();
+        state.m = d.getMonth();
+        await load();
+        return;
+      }
+      const d = new Date();
+      goMonth(d.getFullYear(), d.getMonth());
+      return;
+    }
     if (act === 'new') { openForm({ date: t.dataset.date || state.sel, people, onSaved }); return; }
     const a = items.find((x) => x.id === Number(t.dataset.id));
     if (!a) return;
