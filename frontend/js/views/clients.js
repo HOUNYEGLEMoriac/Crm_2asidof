@@ -1,5 +1,5 @@
 import { clientsApi } from '../clients-api.js';
-import { session } from '../api.js';
+import { session, downloadCsv } from '../api.js';
 import { esc, icon, toast, confirmDialog, formatDate, whatsappLink, debounce } from '../utils.js';
 
 const TYPE_LABEL = { entreprise: 'Entreprise', particulier: 'Particulier' };
@@ -23,6 +23,7 @@ export async function renderClientList(root) {
     '<div class="cl-bar">' +
       '<input id="clQ" type="search" class="cl-q" placeholder="Rechercher un client (nom, contact, e-mail, téléphone, ville)…" aria-label="Rechercher un client">' +
       '<select id="clSt" class="cl-st" aria-label="Afficher"><option value="actif">Clients actifs</option><option value="archive">Clients archivés</option><option value="all">Tous les clients</option></select>' +
+      '<button type="button" class="btn btn-ghost" id="clExp">Exporter CSV</button>' +
       '<a class="btn btn-primary" href="#/clients/new">' + icon('plus') + ' Nouveau client</a>' +
     '</div>' +
     '<section class="card cl-card"><div id="clBody"><div class="loader">Chargement…</div></div></section>';
@@ -46,6 +47,10 @@ export async function renderClientList(root) {
   }
   root.querySelector('#clQ').addEventListener('input', debounce((e) => { q = e.target.value.trim(); load(); }, 250));
   root.querySelector('#clSt').addEventListener('change', (e) => { status = e.target.value; load(); });
+  root.querySelector('#clExp').addEventListener('click', async () => {
+    try { await downloadCsv('/exports/clients.csv?status=' + encodeURIComponent(status)); toast('Export CSV téléchargé'); }
+    catch (e) { toast(e.message, 'error'); }
+  });
   load();
 }
 

@@ -51,6 +51,36 @@ async function request(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+export async function downloadCsv(path) {
+  const headers = {};
+  if (session.token) headers.Authorization = `Bearer ${session.token}`;
+  let res;
+  try {
+    res = await fetch(`/api${path}`, { headers });
+  } catch {
+    throw new ApiError('Serveur injoignable.', 0);
+  }
+  if (res.status === 401) {
+    session.clear();
+    window.dispatchEvent(new Event('auth:expired'));
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error || 'Erreur de téléchargement', res.status);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const disp = res.headers.get('Content-Disposition') || '';
+  const m = /filename="([^"]+)"/.exec(disp);
+  a.download = m ? m[1] : 'export.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 const query = (params = {}) => {
   const qs = new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)

@@ -1,6 +1,6 @@
 import { invoicesApi } from '../invoices-api.js';
 import { clientsApi } from '../clients-api.js';
-import { session } from '../api.js';
+import { session, downloadCsv } from '../api.js';
 import { esc, icon, toast, confirmDialog, debounce } from '../utils.js';
 const ST = { brouillon: 'Brouillon', brouillon_annule: 'Brouillon annulé', emise: 'Émise', partielle: 'Partiellement payée', payee: 'Payée', en_retard: 'En retard', annulee: 'Annulée' };
 const FILTERS = ['brouillon', 'emise', 'partielle', 'payee', 'en_retard', 'annulee'];
@@ -31,6 +31,7 @@ export async function renderInvoiceList(root) {
       '<input id="faQ" type="search" class="cl-q" placeholder="Rechercher une facture (numéro, client, objet, devis)…" aria-label="Rechercher une facture">' +
       '<select id="faSt" class="cl-st" aria-label="Statut"><option value="">Tous les statuts</option>' +
         FILTERS.map((k) => '<option value="' + k + '">' + ST[k] + '</option>').join('') + '</select>' +
+      '<button type="button" class="btn btn-ghost" id="faExp">Exporter CSV</button>' +
       '<a class="btn btn-primary" href="#/invoices/new">' + icon('plus') + ' Nouvelle facture</a>' +
     '</div>' +
     '<div id="faTot"></div>' +
@@ -61,6 +62,10 @@ export async function renderInvoiceList(root) {
   }
   root.querySelector('#faQ').addEventListener('input', debounce((e) => { q = e.target.value.trim(); load(); }, 250));
   root.querySelector('#faSt').addEventListener('change', (e) => { status = e.target.value; load(); });
+  root.querySelector('#faExp').addEventListener('click', async () => {
+    try { await downloadCsv('/exports/invoices.csv' + (status ? '?status=' + encodeURIComponent(status) : '')); toast('Export CSV téléchargé'); }
+    catch (e) { toast(e.message, 'error'); }
+  });
   load();
 }
 /* ---------- Paiements reçus ---------- */
@@ -73,6 +78,7 @@ export async function renderPaymentList(root) {
         Object.keys(METHODS).map((k) => '<option value="' + k + '">' + METHODS[k] + '</option>').join('') + '</select>' +
       '<label class="fa-dt">Du <input id="fpFrom" type="date" aria-label="Du"></label>' +
       '<label class="fa-dt">Au <input id="fpTo" type="date" aria-label="Au"></label>' +
+      '<button type="button" class="btn btn-ghost" id="fpExp">Exporter CSV</button>' +
     '</div>' +
     '<div id="fpTot"></div>' +
     '<section class="card cl-card"><div id="fpBody"><div class="loader">Chargement…</div></div></section>';
@@ -99,6 +105,14 @@ export async function renderPaymentList(root) {
   root.querySelector('#fpM').addEventListener('change', (e) => { method = e.target.value; load(); });
   root.querySelector('#fpFrom').addEventListener('change', (e) => { from = e.target.value; load(); });
   root.querySelector('#fpTo').addEventListener('change', (e) => { to = e.target.value; load(); });
+  root.querySelector('#fpExp').addEventListener('click', async () => {
+    const qs = [];
+    if (method) qs.push('method=' + encodeURIComponent(method));
+    if (from) qs.push('from=' + encodeURIComponent(from));
+    if (to) qs.push('to=' + encodeURIComponent(to));
+    try { await downloadCsv('/exports/payments.csv' + (qs.length ? '?' + qs.join('&') : '')); toast('Export CSV téléchargé'); }
+    catch (e) { toast(e.message, 'error'); }
+  });
   load();
 }
 /* ---------- Impression : d'après la copie figée (client + société à l'émission) ---------- */
