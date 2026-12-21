@@ -100,14 +100,15 @@ export function weekRange(sel) {
 }
 
 export function weekLabel(sel) {
+  const SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const r = weekRange(sel);
   const a = r.from.split('-').map(Number);
   const b = r.to.split('-').map(Number);
-  const mA = MONTHS[a[1] - 1];
-  const mB = MONTHS[b[1] - 1];
-  if (a[0] === b[0] && a[1] === b[1]) return 'Semaine du ' + a[2] + ' au ' + b[2] + ' ' + mA.toLowerCase() + ' ' + a[0];
-  if (a[0] === b[0]) return 'Semaine du ' + a[2] + ' ' + mA.toLowerCase() + ' au ' + b[2] + ' ' + mB.toLowerCase() + ' ' + a[0];
-  return 'Semaine du ' + a[2] + ' ' + mA.toLowerCase() + ' ' + a[0] + ' au ' + b[2] + ' ' + mB.toLowerCase() + ' ' + b[0];
+  const mA = SHORT[a[1] - 1];
+  const mB = SHORT[b[1] - 1];
+  if (a[0] === b[0] && a[1] === b[1]) return 'Du ' + a[2] + ' au ' + b[2] + ' ' + mA + ' ' + a[0];
+  if (a[0] === b[0]) return 'Du ' + a[2] + ' ' + mA + ' au ' + b[2] + ' ' + mB + ' ' + a[0];
+  return 'Du ' + a[2] + ' ' + mA + ' ' + a[0] + ' au ' + b[2] + ' ' + mB + ' ' + b[0];
 }
 
 export function weekHtml(state, items) {

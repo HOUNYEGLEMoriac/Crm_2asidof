@@ -1408,9 +1408,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .pf-field #countryOther[hidden], .pf-field #cityOther[hidden] { display: none; }
 
 /* ===== Calendrier (cal-) et rôle assistante ===== */
-.cal-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
-.cal-nav,.cal-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.cal-title{font-family:var(--font-title);font-size:1.15rem;margin:0 6px;min-width:150px;text-align:center}
+.cal-bar{display:flex;flex-wrap:nowrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.cal-nav,.cal-tools{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
+.cal-title{font-family:var(--font-title);font-size:1.08rem;margin:0 4px;min-width:0;white-space:nowrap;text-align:center}
 .cal-select{padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;max-width:240px}
 .cal-switch{display:inline-flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--surface)}
 .cal-switch button{border:0;background:transparent;padding:8px 14px;font:inherit;cursor:pointer;color:var(--muted)}
@@ -1465,6 +1465,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
   .cal-cell{min-height:54px;align-items:center}
   .cal-chip,.cal-more{display:none}
   .cal-count{display:inline-flex;min-width:20px;height:20px;padding:0 6px;align-items:center;justify-content:center;border-radius:999px;background:var(--primary);color:var(--on-primary);font-size:.72rem;font-weight:700}
+  .cal-bar{flex-wrap:wrap}
+  .cal-tools{flex-wrap:wrap}
   .cal-title{min-width:0;flex:1}
   .cal-nav{width:100%}
   .cal-fgrid{grid-template-columns:1fr}
