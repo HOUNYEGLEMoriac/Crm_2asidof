@@ -57,4 +57,13 @@ module.exports = function migrateInvoices(db) {
   const cols = db.prepare('PRAGMA table_info(invoices)').all().map((c) => c.name);
   if (!cols.includes('snap_client')) db.exec("ALTER TABLE invoices ADD COLUMN snap_client TEXT NOT NULL DEFAULT ''");
   if (!cols.includes('snap_company')) db.exec("ALTER TABLE invoices ADD COLUMN snap_company TEXT NOT NULL DEFAULT ''");
+  const cols2 = db.prepare('PRAGMA table_info(invoices)').all().map((c) => c.name);
+  if (!cols2.includes('verify_code')) db.exec("ALTER TABLE invoices ADD COLUMN verify_code TEXT");
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_verify ON invoices(verify_code) WHERE verify_code IS NOT NULL');
+  const missing = db.prepare("SELECT id FROM invoices WHERE number IS NOT NULL AND (verify_code IS NULL OR verify_code = '')").all();
+  if (missing.length) {
+    const crypto = require('crypto');
+    const upd = db.prepare('UPDATE invoices SET verify_code = ? WHERE id = ?');
+    for (const r of missing) upd.run(crypto.randomBytes(16).toString('hex'), r.id);
+  }
 };

@@ -217,8 +217,9 @@ router.post('/:id/issue', h((req, res) => {
     }
     const number = nextNumber(db, 'FAC', Number(t.slice(0, 4)));
     const snapC = { id: cl.id, name: cl.name, type: cl.type, contact_name: cl.contact_name, email: cl.email, phone: cl.phone, address: cl.address, city: cl.city, country: cl.country, ifu: cl.ifu };
-    db.prepare("UPDATE invoices SET number = ?, status = 'emise', issue_date = ?, snap_client = ?, snap_company = ?, updated_at = datetime('now') WHERE id = ?")
-      .run(number, t, JSON.stringify(snapC), JSON.stringify(company()), id);
+    const verifyCode = require('crypto').randomBytes(16).toString('hex');
+    db.prepare("UPDATE invoices SET number = ?, status = 'emise', issue_date = ?, snap_client = ?, snap_company = ?, verify_code = ?, updated_at = datetime('now') WHERE id = ?")
+      .run(number, t, JSON.stringify(snapC), JSON.stringify(company()), verifyCode, id);
     return { number, ttc: cur.total_ttc, client: cl.name, due: cur.due_date };
   }).immediate();
   log(req.user, 'invoice_issue', 'invoice', id, out.number, out.client + ' — ' + money(out.ttc) + ' — échéance ' + fr(out.due));

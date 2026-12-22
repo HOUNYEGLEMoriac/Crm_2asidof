@@ -17,6 +17,7 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = express();
+app.set('trust proxy', 1);
 // CSP désactivée pour l'instant (scripts externes type Chart.js) : à durcir avant la production
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
@@ -36,6 +37,9 @@ app.use('/api/exports', require('./routes/exports'));
 app.use('/api/lists', require('./routes/lists'));
 app.use('/api', require('./routes/extras'));
 app.use('/api/stats', auth, noAssistante, require('./routes/stats'));
+const verifyRoutes = require('./routes/verify');
+app.use('/api/verify', verifyRoutes.apiRouter);
+app.use('/verify', verifyRoutes.pageRouter);
 
 // 404 pour les routes API inconnues
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route introuvable' }));

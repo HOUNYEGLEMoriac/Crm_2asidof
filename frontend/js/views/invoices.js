@@ -119,31 +119,125 @@ export async function renderPaymentList(root) {
 function printInvoice(d) {
   const c = d.company || {};
   const cl = d.client || {};
+  const origin = location.origin;
+  const logoUrl = origin + '/img/logo.png';
+  const code = d.verify_code || '';
+  const qrUrl = code ? origin + '/api/verify/' + encodeURIComponent(code) + '/qr.svg' : '';
+  const verifyUrl = code ? origin + '/verify/' + encodeURIComponent(code) : '';
+  const cName = c.name || 'À compléter';
+  const cAddr = c.address || 'À compléter';
+  const cPhone = c.phone || 'À compléter';
+  const cEmail = c.email || 'À compléter';
+  const cIfu = c.ifu || 'À compléter';
+  const cRccm = c.rccm || 'À compléter';
+
   const rows = d.items.map((it) => '<tr><td>' + esc(it.description) + '</td><td class="r">' + esc(qty(it.quantity)) + '</td><td class="r">' + esc(money(it.unit_price)) +
     '</td><td class="r">' + esc(String(it.discount).replace('.', ',')) + ' %</td><td class="r">' + esc(String(it.vat_rate).replace('.', ',')) + ' %</td><td class="r">' + esc(money(it.line_ht)) + '</td></tr>').join('');
+
   const pays = d.payments.length
-    ? '<table class="tot"><tr><td colspan="2"><strong>Paiements reçus</strong></td></tr>' + d.payments.map((p) => '<tr><td>' + esc(fr(p.paid_at)) + ' — ' + esc(METHODS[p.method] || p.method) + '</td><td class="r">' + esc(money(p.amount)) + '</td></tr>').join('') +
-      '<tr class="g"><td>Reste à payer</td><td class="r">' + esc(money(d.balance)) + '</td></tr></table>'
+    ? '<div class="pays"><div class="pays-t">Paiements reçus</div>' +
+      d.payments.map((p) => '<div class="kv"><span>' + esc(fr(p.paid_at)) + ' — ' + esc(METHODS[p.method] || p.method) + '</span><span>' + esc(money(p.amount)) + '</span></div>').join('') +
+      '</div>'
     : '';
+
+  const qrBlock = code
+    ? '<div class="qr-box"><img src="' + qrUrl + '" alt="QR de vérification" class="qr-img"><div class="qr-cap">Scanner pour vérifier</div></div>'
+    : '<div class="qr-box qr-draft"><div class="qr-draft-txt">Brouillon<br>QR disponible<br>après émission</div></div>';
+
+  const clientHtml = '<div class="cl-name">' + esc(cl.name || '—') + '</div>' +
+    (cl.contact_name ? '<div>À l’attention de ' + esc(cl.contact_name) + '</div>' : '') +
+    (cl.address ? '<div>' + esc(cl.address) + '</div>' : '') +
+    ((cl.city || cl.country) ? '<div>' + esc([cl.city, cl.country].filter(Boolean).join(', ')) + '</div>' : '') +
+    (cl.phone ? '<div>Tél. ' + esc(cl.phone) + '</div>' : '') +
+    (cl.email ? '<div>' + esc(cl.email) + '</div>' : '') +
+    (cl.ifu ? '<div>IFU : ' + esc(cl.ifu) + '</div>' : '');
+
   const html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' + esc(label(d)) + '</title><style>' +
-    'body{font-family:Arial,sans-serif;font-size:12px;color:#0A1008;margin:24px}h1{font-size:22px;margin:0 0 4px;color:#157A00}' +
-    '.top{display:flex;justify-content:space-between;gap:24px;margin-bottom:22px}.box{line-height:1.5}.muted{color:#555}' +
-    'table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}th{background:#e9f7e4}.r{text-align:right}' +
-    '.tot{margin:14px 0 0 auto;width:320px}.tot td{border:0;padding:3px 0}.tot .g td{border-top:2px solid #0A1008;font-weight:bold;font-size:14px;padding-top:6px}' +
-    '.notes{margin-top:18px;white-space:pre-wrap}.cancel{color:#A12222;font-weight:bold;margin-top:10px}</style></head><body>' +
-    '<div class="top"><div class="box"><strong style="font-size:15px">' + esc(c.name) + '</strong><br>' + esc(c.address) + '<br>Tél. ' + esc(c.phone) + ' — ' + esc(c.email) +
-    '<br>IFU : ' + esc(c.ifu) + ' — RCCM : ' + esc(c.rccm) + '</div>' +
-    '<div class="box" style="text-align:right"><h1>FACTURE ' + esc(label(d)) + '</h1>' + (d.issue_date ? 'Émise le ' + esc(fr(d.issue_date)) + '<br>' : '') + 'Échéance : ' + esc(fr(d.due_date)) +
-    (d.quote_number ? '<br>Devis : ' + esc(d.quote_number) : '') + '</div></div>' +
-    '<div class="box"><strong>Client</strong><br>' + esc(cl.name) + (cl.contact_name ? '<br>À l’attention de ' + esc(cl.contact_name) : '') +
-    (cl.address ? '<br>' + esc(cl.address) : '') + (cl.city ? ', ' + esc(cl.city) : '') + (cl.ifu ? '<br>IFU : ' + esc(cl.ifu) : '') + '</div>' +
-    (d.subject ? '<p><strong>Objet :</strong> ' + esc(d.subject) + '</p>' : '') +
-    '<table><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Remise</th><th class="r">TVA</th><th class="r">Total HT</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-    '<table class="tot"><tr><td>Total HT</td><td class="r">' + esc(money(d.total_ht)) + '</td></tr><tr><td>TVA</td><td class="r">' + esc(money(d.total_tva)) +
-    '</td></tr><tr class="g"><td>Total TTC</td><td class="r">' + esc(money(d.total_ttc)) + '</td></tr></table>' + pays +
-    (d.notes ? '<div class="notes"><strong>Conditions et remarques</strong><br>' + esc(d.notes) + '</div>' : '') +
-    (d.status === 'annulee' ? '<div class="cancel">FACTURE ANNULÉE — ' + esc(d.cancel_reason) + '</div>' : '') +
-    '</body></html>';
+    '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#0A1008;margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.page{max-width:780px;margin:0 auto;padding:8px 0}' +
+    '.hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:20px}' +
+    '.co-name{font-size:16px;font-weight:700;color:#0A1008;margin-bottom:4px}' +
+    '.co-lines{line-height:1.45;color:#222;font-size:11.5px}.co-lines .muted{color:#555}' +
+    '.logo-wrap{flex:0 0 auto;text-align:right}.logo{max-height:64px;max-width:210px;object-fit:contain}' +
+    '.meta{display:flex;justify-content:space-between;gap:28px;margin-bottom:18px;font-size:12px}' +
+    '.meta-l{line-height:1.55;min-width:210px}.kv{display:flex;gap:10px;justify-content:space-between}.kv span:first-child{color:#333}' +
+    '.meta-l .kv{justify-content:flex-start}.meta-l .kv span:first-child{min-width:112px;color:#555}' +
+    '.client-box{line-height:1.45;max-width:300px}.cl-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin-bottom:3px}.cl-name{font-weight:700;font-size:13px;margin-bottom:2px}' +
+    '.doc-title{font-size:20px;font-weight:700;color:#157A00;margin:10px 0 4px}' +
+    '.subject{margin:0 0 10px;color:#222}' +
+    'table.items{width:100%;border-collapse:collapse;margin-top:8px}' +
+    'table.items thead th{background:#157A00;color:#fff;font-weight:700;font-size:11.5px;padding:8px 8px;text-align:left;border:0}' +
+    'table.items thead th.r{text-align:right}' +
+    'table.items tbody td{padding:7px 8px;border-bottom:1px solid #e2e6e0;vertical-align:top}' +
+    'table.items tbody tr:nth-child(even) td{background:#f7faf5}' +
+    '.r{text-align:right;white-space:nowrap}' +
+    '.sum-wrap{display:flex;justify-content:space-between;gap:24px;margin-top:14px;align-items:flex-start}' +
+    '.notes-left{flex:1 1 auto;min-width:0;font-size:11.5px;color:#333;white-space:pre-wrap}' +
+    '.cancel{color:#A12222;font-weight:700;margin:0 0 8px}' +
+    '.totals{flex:0 0 310px;font-size:12px}' +
+    '.totals .row{display:flex;justify-content:space-between;padding:3px 0}' +
+    '.totals .grand{display:flex;justify-content:space-between;padding:7px 0;margin-top:4px;border-top:2px solid #157A00;border-bottom:2px solid #157A00;font-size:15px;font-weight:700;color:#157A00}' +
+    '.pays{margin-top:10px;padding-top:8px;border-top:1px solid #ccc}.pays-t{font-weight:700;margin-bottom:3px}.pays .kv{font-size:11px;padding:1px 0}' +
+    '.cut{border-top:1.5px dashed #9aa39a;margin:26px 0 14px;position:relative}' +
+    '.cut::before{content:"✂";position:absolute;left:0;top:-9px;background:#fff;padding-right:8px;color:#777;font-size:14px}' +
+    '.receipt{display:grid;grid-template-columns:1fr 1.05fr 1.25fr;gap:18px;align-items:start;page-break-inside:avoid;break-inside:avoid;font-size:11px}' +
+    '.r-col{padding-right:8px}.r-col+.r-col{border-left:1.5px dashed #bbb;padding-left:16px}' +
+    '.r-col h3{margin:0 0 8px;font-size:13px;color:#0A1008}' +
+    '.r-line{line-height:1.5;margin-bottom:6px}.r-line strong{display:block;font-size:11px;margin-bottom:2px}' +
+    '.qr-box{text-align:left}.qr-img{width:118px;height:118px;display:block;background:#fff}' +
+    '.qr-cap{font-size:10px;color:#555;margin-top:4px}.qr-draft{width:118px;height:118px;border:1px dashed #aaa;display:flex;align-items:center;justify-content:center;text-align:center;color:#666;font-size:10px;line-height:1.35}' +
+    '.code-url{font-family:monospace;font-size:10px;word-break:break-all;color:#222;background:#f3f6f1;border:1px solid #dce4d8;padding:5px 6px;border-radius:4px;margin-top:4px}' +
+    '</style></head><body><div class="page">' +
+    '<header class="hdr">' +
+      '<div class="co"><div class="co-name">' + esc(cName) + '</div>' +
+        '<div class="co-lines"><div>' + esc(cAddr) + '</div><div>Tél. ' + esc(cPhone) + ' — ' + esc(cEmail) + '</div>' +
+        '<div>IFU : ' + esc(cIfu) + ' — RCCM : ' + esc(cRccm) + '</div></div></div>' +
+      '<div class="logo-wrap"><img class="logo" src="' + logoUrl + '" alt="Logo 2A SIDOF SERVICES"></div>' +
+    '</header>' +
+    '<section class="meta">' +
+      '<div class="meta-l">' +
+        '<div class="kv"><span>Facture n° :</span><strong>' + esc(label(d)) + '</strong></div>' +
+        (d.issue_date ? '<div class="kv"><span>Date d’émission :</span><span>' + esc(fr(d.issue_date)) + '</span></div>' : '') +
+        '<div class="kv"><span>Échéance :</span><span>' + esc(fr(d.due_date)) + '</span></div>' +
+        (d.quote_number ? '<div class="kv"><span>Devis lié :</span><span>' + esc(d.quote_number) + '</span></div>' : '') +
+      '</div>' +
+      '<div class="client-box"><div class="cl-lbl">Facturé à</div>' + clientHtml + '</div>' +
+    '</section>' +
+    '<div class="doc-title">FACTURE ' + esc(d.number || 'BROUILLON') + '</div>' +
+    (d.subject ? '<p class="subject"><strong>Objet :</strong> ' + esc(d.subject) + '</p>' : '') +
+    '<table class="items"><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Remise</th><th class="r">TVA</th><th class="r">Total HT</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div class="sum-wrap">' +
+      '<div class="notes-left">' +
+        (d.status === 'annulee' ? '<div class="cancel">FACTURE ANNULÉE — ' + esc(d.cancel_reason) + '</div>' : '') +
+        (d.notes ? '<div><strong>Conditions et remarques</strong><br>' + esc(d.notes) + '</div>' : '') +
+      '</div>' +
+      '<div class="totals">' +
+        '<div class="row"><span>Total HT</span><span>' + esc(money(d.total_ht)) + '</span></div>' +
+        '<div class="row"><span>TVA</span><span>' + esc(money(d.total_tva)) + '</span></div>' +
+        '<div class="grand"><span>TOTAL TTC</span><span>' + esc(money(d.total_ttc)) + '</span></div>' +
+        pays +
+        '<div class="row" style="margin-top:6px"><strong>Reste à payer</strong><strong>' + esc(money(d.balance)) + '</strong></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="cut"></div>' +
+    '<section class="receipt">' +
+      '<div class="r-col"><h3>Justificatif</h3>' +
+        '<div class="r-line"><strong>Émetteur</strong>' + esc(cName) + '<br>' + esc(cAddr) + '</div>' +
+        '<div class="r-line"><strong>Facture</strong>' + esc(label(d)) + '</div>' +
+        (d.issue_date ? '<div class="r-line"><strong>Date d’émission</strong>' + esc(fr(d.issue_date)) + '</div>' : '') +
+        '<div class="r-line"><strong>Montant TTC</strong>' + esc(money(d.total_ttc)) + '</div>' +
+        '<div class="r-line"><strong>Reste à payer</strong>' + esc(money(d.balance)) + '</div>' +
+        '<div class="r-line"><strong>Client</strong>' + esc(cl.name || '—') + '</div>' +
+      '</div>' +
+      '<div class="r-col">' + qrBlock + '</div>' +
+      '<div class="r-col"><h3>Vérification d’authenticité</h3>' +
+        '<div class="r-line">Scannez le QR code ou ouvrez l’adresse ci-dessous pour confirmer que cette facture a bien été émise par ' + esc(cName) + '.</div>' +
+        (code ? '<div class="r-line"><strong>Code de vérification</strong><span style="font-family:monospace;word-break:break-all">' + esc(code) + '</span></div><div class="code-url">' + esc(verifyUrl) + '</div>' : '<div class="r-line">Brouillon : aucun code de vérification tant que la facture n’est pas émise.</div>') +
+        '<div class="r-line" style="margin-top:8px"><strong>Société</strong>' + esc(cName) + '<br>IFU : ' + esc(cIfu) + ' — RCCM : ' + esc(cRccm) + '</div>' +
+      '</div>' +
+    '</section>' +
+    '</div></body></html>';
+
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.appendChild(f);
@@ -155,8 +249,9 @@ function printInvoice(d) {
     f.contentWindow.focus();
     f.contentWindow.print();
     setTimeout(() => f.remove(), 1000);
-  }, 300);
+  }, 800);
 }
+
 /* ---------- Fiche ---------- */
 export async function renderInvoiceDetail(root, params) {
   const id = params[0];
