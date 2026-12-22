@@ -16,12 +16,13 @@ const TRACKED = ['qualification_status', 'website_status'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isAdmin = (req) => req.user.role === 'admin';
+const isStaff = (req) => req.user.role === 'admin' || req.user.role === 'assistante';
 
 // Charge un prospect. Un Business Manager n'accède qu'aux siens :
 // pour les autres, la réponse est « introuvable » (on ne révèle pas leur existence).
 function loadAllowed(req, res) {
   const p = db.prepare('SELECT * FROM prospects WHERE id = ?').get(Number(req.params.id));
-  if (!p || (!isAdmin(req) && p.owner_id !== req.user.id)) {
+  if (!p || (!isStaff(req) && p.owner_id !== req.user.id)) {
     res.status(404).json({ error: 'Prospect introuvable' });
     return null;
   }
@@ -68,7 +69,7 @@ function validate(body, { partial }) {
 router.get('/', (req, res) => {
   const { q, status, website, city, country, sector, from, to } = req.query;
   // Un BM ne voit que ses fiches : le paramètre owner est ignoré pour lui
-  const owner = isAdmin(req) ? req.query.owner : String(req.user.id);
+  const owner = isStaff(req) ? req.query.owner : String(req.user.id);
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 20));
   const sortCols = {
@@ -118,7 +119,7 @@ router.get('/', (req, res) => {
 
 // GET /api/prospects/facets : secteurs et villes (ceux du BM seulement pour un BM)
 router.get('/facets', (req, res) => {
-  const scope = isAdmin(req) ? '' : ` AND owner_id = ${Number(req.user.id)}`;
+  const scope = isStaff(req) ? '' : ` AND owner_id = ${Number(req.user.id)}`;
   const distinct = (col) =>
     db.prepare(`SELECT DISTINCT ${col} AS v FROM prospects WHERE ${col} IS NOT NULL AND ${col} <> ''${scope} ORDER BY ${col} COLLATE NOCASE`)
       .all().map((r) => r.v);
@@ -149,7 +150,7 @@ router.get('/duplicates', (req, res) => {
     .filter((r) => (key && (phoneKey(r.contact_phone) === key || phoneKey(r.contact_whatsapp) === key))
       || (byName && normKey(r.company_name) === nameKey && normKey(r.city) === cityKey))
     .slice(0, 5)
-    .map((r) => (isAdmin(req) || r.owner_id === req.user.id
+    .map((r) => (isStaff(req) || r.owner_id === req.user.id
       ? { id: r.id, company_name: r.company_name, city: r.city, owner_name: r.owner_name, mine: true }
       : { id: null, company_name: null, city: null, owner_name: null, mine: false }));
   res.json({ duplicates });
@@ -180,6 +181,7 @@ router.get('/:id', (req, res) => {
 
 // POST /api/prospects (le champ facultatif "observation" devient le premier commentaire)
 router.post('/', (req, res) => {
+  if (req.user.role === 'assistante') return res.status(403).json({ error: 'L’assistante ne peut pas créer de prospect' });
   const { data, errors } = validate(req.body, { partial: false });
   if (errors.length) return res.status(400).json({ error: errors.join(', '), errors });
   if (isAdmin(req)) {
@@ -214,7 +216,7 @@ router.put('/:id', (req, res) => {
   const id = current.id;
   const { data, errors } = validate(req.body, { partial: true });
   if (errors.length) return res.status(400).json({ error: errors.join(', '), errors });
-  if (!isAdmin(req)) {
+  if (!isStaff(req)) {
     delete data.owner_id; // un BM ne réassigne pas une fiche
     const q = data.qualification_status;
     if (q !== undefined && q !== current.qualification_status) {
@@ -242,7 +244,7 @@ router.put('/:id', (req, res) => {
     }
   })();
   const newQ = data.qualification_status;
-  if (isAdmin(req) && newQ && newQ !== 'A_VERIFIER' && newQ !== current.qualification_status
+  if (isStaff(req) && newQ && newQ !== 'A_VERIFIER' && newQ !== current.qualification_status
       && current.owner_id && current.owner_id !== req.user.id) {
     notify(current.owner_id, id, 'Votre prospect « ' + current.company_name + ' » a été ' + (newQ === 'VALIDE' ? 'validé' : 'rejeté'));
   }
@@ -255,8 +257,8 @@ router.delete('/:id', (req, res) => {
   if (!db.prepare('SELECT 1 FROM prospects WHERE id = ?').get(id)) {
     return res.status(404).json({ error: 'Prospect introuvable' });
   }
-  if (!isAdmin(req)) {
-    return res.status(403).json({ error: 'Seul un administrateur peut supprimer un prospect' });
+  if (!isStaff(req)) {
+    return res.status(403).json({ error: 'Seul un administrateur ou l’assistante peut supprimer un prospect' });
   }
   db.prepare('DELETE FROM prospects WHERE id = ?').run(id);
   res.status(204).end();
@@ -274,9 +276,9 @@ router.post('/:id/comments', (req, res) => {
     .prepare('INSERT INTO comments (prospect_id, user_id, content) VALUES (?, ?, ?)')
     .run(p.id, req.user.id, content);
   db.prepare("UPDATE prospects SET updated_at = datetime('now') WHERE id = ?").run(p.id);
-  if (isAdmin(req)) {
+  if (isStaff(req)) {
     if (p.owner_id && p.owner_id !== req.user.id && !content.startsWith('Motif de rejet : ')) {
-      notify(p.owner_id, p.id, 'Nouveau commentaire de l’administrateur sur « ' + p.company_name + ' »');
+      notify(p.owner_id, p.id, 'Nouveau commentaire sur « ' + p.company_name + ' »');
     }
   }
   res.status(201).json(
@@ -293,7 +295,7 @@ router.delete('/:id/comments/:commentId', (req, res) => {
     .prepare('SELECT user_id FROM comments WHERE id = ? AND prospect_id = ?')
     .get(Number(req.params.commentId), p.id);
   if (!c) return res.status(404).json({ error: 'Commentaire introuvable' });
-  if (!isAdmin(req) && c.user_id !== req.user.id) {
+  if (!isStaff(req) && c.user_id !== req.user.id) {
     return res.status(403).json({ error: 'Action non autorisée' });
   }
   db.prepare('DELETE FROM comments WHERE id = ?').run(Number(req.params.commentId));

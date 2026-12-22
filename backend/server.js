@@ -24,7 +24,7 @@ app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', require('./routes/auth'));
-app.use('/api/prospects', auth, noAssistante, trackProspects, require('./routes/prospects'));
+app.use('/api/prospects', auth, trackProspects, require('./routes/prospects'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/admin', require('./routes/admin-more'));
 app.use('/api/calendar', require('./routes/calendar'));

@@ -133,7 +133,7 @@ router.post('/:id/status', (req, res) => {
 });
 
 // Conversion prospect VALIDE → client (admin) : copie unique, dans une transaction.
-router.post('/from-prospect/:pid', adminOnly, (req, res) => {
+router.post('/from-prospect/:pid', (req, res) => {
   const pid = rid(req.params.pid);
   const p = pid ? db.prepare('SELECT * FROM prospects WHERE id = ?').get(pid) : null;
   if (!p) return res.status(404).json({ error: 'Prospect introuvable.' });

@@ -30,11 +30,11 @@ const initials = (u) =>
   ((u && u.name) || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('') || '?';
 const USERS_SUB = 'Gérez les accès, rôles et statuts des collaborateurs de la plateforme';
 const routes = [
-  { re: /^\/validation$/, nav: '/validation', title: 'À valider', sub: 'Examinez les fiches soumises par les Business Managers avant validation définitive', render: renderValidation, admin: true },
+  { re: /^\/validation$/, nav: '/validation', title: 'À valider', sub: 'Examinez les fiches soumises par les Business Managers avant validation définitive', render: renderValidation },
   { re: /^\/dashboard$/, nav: '/dashboard', title: 'Tableau de bord',
     heading: (u) => (u && u.role === 'admin' ? 'Tableau de bord global' : firstName(u) ? `Bonjour, ${firstName(u)}` : 'Bonjour'),
     sub: (u) => (u && u.role === 'admin' ? 'Vue d’ensemble de l’activité commerciale' : 'Voici le suivi de vos prospects'), render: renderDashboard },
-  { re: /^\/prospects$/, nav: '/prospects', title: 'Prospects', heading: (u) => (u && u.role === 'admin' ? 'Tous les prospects' : 'Prospects'), render: (root, ...a) => ((session.user || {}).role === 'admin' ? renderAdminList : renderList)(root, ...a) },
+  { re: /^\/prospects$/, nav: '/prospects', title: 'Prospects', heading: (u) => (u && ['admin', 'assistante'].includes(u.role) ? 'Tous les prospects' : 'Prospects'), render: (root, ...a) => (['admin', 'assistante'].includes((session.user || {}).role) ? renderAdminList : renderList)(root, ...a) },
   { re: /^\/prospects\/new$/, nav: '/prospects/new', title: 'Nouveau prospect', render: renderForm },
   { re: /^\/prospects\/(\d+)$/, nav: '/prospects', title: 'Fiche prospect', render: renderProspectDetail },
   { re: /^\/prospects\/(\d+)\/edit$/, nav: '/prospects', title: 'Modifier le prospect', render: renderForm },
@@ -63,7 +63,7 @@ const routes = [
   { re: /^\/users$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
   { re: /^\/team$/, nav: '/users', title: 'Utilisateurs', sub: USERS_SUB, render: renderUsers, admin: true },
   { re: /^\/activity$/, nav: '/activity', title: 'Journal d’activité', sub: 'Historique des actions effectuées sur la plateforme', render: renderActivity, admin: true },
-  { re: /^\/deletions$/, nav: '/prospects', title: 'Demandes de suppression', sub: 'Demandes envoyées par les Business Managers', render: renderDeletions, admin: true },
+  { re: /^\/deletions$/, nav: '/prospects', title: 'Demandes de suppression', sub: 'Demandes envoyées par les Business Managers', render: renderDeletions },
 ];
 function currentRoute() {
   const raw = location.hash.replace(/^#/, '') || '/dashboard';
@@ -95,7 +95,7 @@ function setSearch(open) {
 }
 // Compteur « À valider » (administrateur seulement)
 async function refreshPending() {
-  if ((session.user || {}).role !== 'admin') return;
+  if (!['admin', 'assistante'].includes((session.user || {}).role)) return;
   try {
     const r = await adminApi.pending();
     document.querySelectorAll('[data-pending]').forEach((el) => {
@@ -132,7 +132,9 @@ function mountShell() {
   const ctrItem = ['/contracts', '#/contracts', 'Contrats', '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/></svg>'];
   const facItem = ['/invoices', '#/invoices', 'Factures', '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>'];
   const compItem = ['/company', '#/company', 'Société', '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>'];
-  if (isAssist) side.splice(0, side.length, calItem, cliItem, devItem, ctrItem, facItem);
+  const prsItem = ['/prospects', '#/prospects', 'Prospects', 'briefcase'];
+  const valItem = ['/validation', '#/validation', 'À valider', checkIcon, true];
+  if (isAssist) side.splice(0, side.length, prsItem, valItem, calItem, cliItem, devItem, ctrItem, facItem);
   else if (isAdmin) side.splice(3, 0, calItem, cliItem, devItem, ctrItem, facItem, compItem);
   else side.push(calItem);
   const drawerSide = isAdmin ? side.concat([['/prospects/new', '#/prospects/new', 'Nouveau prospect', 'plus']]) : side;
@@ -256,7 +258,8 @@ async function navigate() {
     if (m) { route = r; params = m.slice(1); break; }
   }
   if (!route) { location.replace('#/dashboard'); return; }
-  if (u.role === 'assistante' && !['/calendar', '/clients', '/quotes', '/contracts', '/invoices', '/profile'].includes(route.nav)) { location.replace('#/calendar'); return; }
+  if (u.role === 'assistante' && route.nav === '/prospects/new') { location.replace('#/prospects'); return; }
+  if (u.role === 'assistante' && !['/calendar', '/clients', '/quotes', '/contracts', '/invoices', '/profile', '/prospects', '/validation'].includes(route.nav)) { location.replace('#/calendar'); return; }
   if ((route.nav === '/clients' || route.nav === '/quotes' || route.nav === '/contracts' || route.nav === '/invoices') && u.role === 'bm') { location.replace('#/dashboard'); return; }
   if (route.admin && u.role !== 'admin') { location.replace('#/dashboard'); return; }
   const id = ++navId;

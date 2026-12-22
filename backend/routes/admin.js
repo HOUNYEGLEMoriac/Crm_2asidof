@@ -6,7 +6,8 @@ const db = require('../db');
 const { auth, adminOnly } = require('../middleware/auth');
 const { log } = require('../activity');
 
-router.use(auth, adminOnly);
+const staffOnly = (req, res, next) => (req.user && (req.user.role === 'admin' || req.user.role === 'assistante')) ? next() : res.status(403).json({ error: 'Accès refusé' });
+router.use(auth, staffOnly);
 
 const one = (sql, ...a) => db.prepare(sql).get(...a);
 const all = (sql, ...a) => db.prepare(sql).all(...a);
@@ -35,7 +36,7 @@ router.get('/users', (req, res) => {
 });
 
 // PUT /api/admin/users/:id : modifier nom, email, rôle
-router.put('/users/:id', (req, res) => {
+router.put('/users/:id', adminOnly, (req, res) => {
   const id = Number(req.params.id);
   const u = userRow(id);
   if (!u) return res.status(404).json({ error: 'Utilisateur introuvable' });
@@ -61,7 +62,7 @@ router.put('/users/:id', (req, res) => {
 });
 
 // POST /api/admin/users/:id/active { active: true|false } : désactiver / réactiver
-router.post('/users/:id/active', (req, res) => {
+router.post('/users/:id/active', adminOnly, (req, res) => {
   const id = Number(req.params.id);
   const u = userRow(id);
   if (!u) return res.status(404).json({ error: 'Utilisateur introuvable' });
@@ -75,7 +76,7 @@ router.post('/users/:id/active', (req, res) => {
 });
 
 // POST /api/admin/users/:id/reset-password { password? } : mot de passe temporaire
-router.post('/users/:id/reset-password', (req, res) => {
+router.post('/users/:id/reset-password', adminOnly, (req, res) => {
   const id = Number(req.params.id);
   const u = userRow(id);
   if (!u) return res.status(404).json({ error: 'Utilisateur introuvable' });
@@ -92,7 +93,7 @@ router.post('/users/:id/reset-password', (req, res) => {
 // ---------- Journal d'activité ----------
 
 // GET /api/admin/activity?user=&action=&from=&to=&q=&page=&limit=
-router.get('/activity', (req, res) => {
+router.get('/activity', adminOnly, (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
   const where = [];
@@ -128,7 +129,7 @@ router.get('/pending', (req, res) => {
 });
 
 // GET /api/admin/overview?range=7|30|12m : tableau de bord global
-router.get('/overview', (req, res) => {
+router.get('/overview', adminOnly, (req, res) => {
   const range = ['7', '30', '12m'].includes(String(req.query.range)) ? String(req.query.range) : '30';
   const modifier = range === '7' ? '-7 days' : range === '30' ? '-30 days' : '-365 days';
 

@@ -4,7 +4,8 @@ const { notify } = require('../notify');
 const { auth, adminOnly } = require('../middleware/auth');
 const { log } = require('../activity');
 
-router.use(auth, adminOnly);
+const staffOnly = (req, res, next) => (req.user && (req.user.role === 'admin' || req.user.role === 'assistante')) ? next() : res.status(403).json({ error: 'Accès refusé' });
+router.use(auth, staffOnly);
 
 const one = (sql, ...a) => db.prepare(sql).get(...a);
 const all = (sql, ...a) => db.prepare(sql).all(...a);
@@ -313,9 +314,9 @@ const currentSettings = () => ({
   company: readCompany(),
 });
 
-router.get('/settings', (req, res) => res.json(currentSettings()));
+router.get('/settings', adminOnly, (req, res) => res.json(currentSettings()));
 
-router.put('/settings', (req, res) => {
+router.put('/settings', adminOnly, (req, res) => {
   const changed = [];
   if (req.body.session_hours !== undefined) {
     const h = Math.round(Number(req.body.session_hours));
@@ -346,7 +347,7 @@ router.put('/settings', (req, res) => {
   res.json(currentSettings());
 });
 
-router.delete('/users/:id', (req, res) => {
+router.delete('/users/:id', adminOnly, (req, res) => {
   const id = Number(req.params.id);
   const u = db.prepare('SELECT id, name, role, active FROM users WHERE id = ?').get(id);
   if (!u) return res.status(404).json({ error: 'Utilisateur introuvable' });
@@ -381,7 +382,7 @@ router.delete('/users/:id', (req, res) => {
   res.json({ ok: true });
 });
 // DELETE /api/admin/activity : vide le journal, mais laisse une trace de l'opération
-router.delete('/activity', (req, res) => {
+router.delete('/activity', adminOnly, (req, res) => {
   const n = db.prepare('SELECT COUNT(*) AS n FROM activity_log').get().n;
   db.prepare('DELETE FROM activity_log').run();
   log(req.user, 'journal_clear', null, null, 'Journal d' + String.fromCharCode(39) + 'activité', n + ' entrée(s) supprimée(s)');

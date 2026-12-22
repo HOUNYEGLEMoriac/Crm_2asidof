@@ -79,14 +79,14 @@ export async function renderProspectDetail(root, params) {
   const me = session.user || {};
   let p = normalize(await api.prospects.get(id));
   let clientId = null;
-  if (me.role === 'admin') {
+  if (me.role === 'admin' || me.role === 'assistante') {
     try { clientId = (await clientsApi.byProspect(id)).client_id; } catch { clientId = null; }
   }
   let busy = false;
 
   function draw() {
     const draft = root.querySelector('#commentText')?.value || '';
-    const isAdmin = me.role === 'admin';
+    const isAdmin = me.role === 'admin' || me.role === 'assistante';
     const qualified = p.qualification_status !== 'A_VERIFIER';
     const delAsked = p.comments.some((c) => String(c.content || '').startsWith(PREFIX_DEL));
     const waNum = p.contact_whatsapp || p.contact_phone || '';

@@ -50,7 +50,8 @@ const phoneField = (key, label, req, value) => {
 export async function renderProspectForm(root, params) {
   const id = params[0] ? Number(params[0]) : null;
   const me = session.user || {};
-  const admin = me.role === 'admin';
+  if (!id && me.role === 'assistante') { root.innerHTML = '<div class="alert alert-error">L’assistante ne peut pas créer de prospect.</div>'; return; }
+  const admin = me.role === 'admin' || me.role === 'assistante';
   const [users, facets, existing] = await Promise.all([
     admin ? api.users() : Promise.resolve([]),
     api.prospects.facets().catch(() => ({ sectors: [], cities: [] })),

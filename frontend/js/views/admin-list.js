@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+import { api, session } from '../api.js';
 import { esc, toast, confirmDialog, debounce, QUAL_LABELS, WEB_LABELS } from '../utils.js';
 import { adminApi, adminTools, fmtDay } from '../admin-api.js';
 import { rejectDialog } from './validation.js';
@@ -53,7 +53,7 @@ export async function renderAdminList(root) {
         <div class="al-tools">
           <button type="button" class="btn btn-ghost" id="alCsv">Exporter CSV</button>
           <button type="button" class="btn btn-ghost" id="alPdf">Exporter PDF</button>
-          <a class="btn btn-primary" href="#/prospects/new">Nouveau prospect</a>
+          ${(session.user || {}).role === 'assistante' ? '' : '<a class="btn btn-primary" href="#/prospects/new">Nouveau prospect</a>'}
         </div>
       </div>
       <div class="card al-filters">
