@@ -24,6 +24,9 @@ const calc = (l) => {
 export async function renderQuoteList(root) {
   let status = '';
   let q = '';
+  const isAdmin = (session.user || {}).role === 'admin';
+  let rows = [];
+  let selected = new Set();
   root.innerHTML =
     '<div class="cl-bar">' +
       '<input id="qtQ" type="search" class="cl-q" placeholder="Rechercher un devis (numéro, client, objet)…" aria-label="Rechercher un devis">' +
@@ -34,20 +37,73 @@ export async function renderQuoteList(root) {
     '<section class="card cl-card"><div id="qtBody"><div class="loader">Chargement…</div></div></section>';
   const body = root.querySelector('#qtBody');
   let seq = 0;
+  function updateBulk() {
+    if (!isAdmin) return;
+    const bar = body.querySelector('#qtBulk');
+    const cnt = body.querySelector('#qtBulkCount');
+    if (bar) bar.hidden = selected.size === 0;
+    if (cnt) cnt.textContent = selected.size + ' sélectionné(s)';
+    const sa = body.querySelector('#qtSelAll');
+    if (sa && rows.length) {
+      sa.checked = selected.size === rows.length;
+      sa.indeterminate = selected.size > 0 && selected.size < rows.length;
+    }
+  }
   async function load() {
     const my = ++seq;
     try {
-      const rows = await quotesApi.list(status, q);
+      const list = await quotesApi.list(status, q);
       if (my !== seq) return;
+      rows = Array.isArray(list) ? list : [];
+      selected = new Set();
+      const bulk = isAdmin
+        ? '<div class="cl-bulk" id="qtBulk" hidden><strong id="qtBulkCount">0 sélectionné(s)</strong>' +
+          '<button type="button" class="btn btn-danger btn-sm" id="qtBulkDel">Supprimer la sélection</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="qtBulkClear">Tout désélectionner</button></div>'
+        : '';
+      const checkHead = isAdmin ? '<th class="cl-checkcol"><input type="checkbox" id="qtSelAll" class="cl-sel" aria-label="Tout sélectionner"></th>' : '';
       body.innerHTML = rows.length
-        ? '<div class="cl-wrap"><table class="cl-table"><thead><tr><th>Numéro</th><th>Client</th><th>Objet</th><th>Valide jusqu’au</th><th class="qt-r">Montant TTC</th><th>Statut</th></tr></thead><tbody>' +
-          rows.map((r) => '<tr><td><a class="cl-name" href="#/quotes/' + r.id + '">' + esc(r.number) + '</a></td><td>' + esc(r.client_name) + '</td><td>' + esc(r.subject || '—') +
+        ? bulk + '<div class="cl-wrap"><table class="cl-table"><thead><tr>' + checkHead + '<th>Numéro</th><th>Client</th><th>Objet</th><th>Valide jusqu’au</th><th class="qt-r">Montant TTC</th><th>Statut</th></tr></thead><tbody>' +
+          rows.map((r) => '<tr>' + (isAdmin ? '<td class="cl-checkcol"><input type="checkbox" class="cl-sel qt-sel" value="' + r.id + '" aria-label="Sélectionner ' + esc(r.number) + '"></td>' : '') +
+            '<td><a class="cl-name" href="#/quotes/' + r.id + '">' + esc(r.number) + '</a></td><td>' + esc(r.client_name) + '</td><td>' + esc(r.subject || '—') +
             '</td><td>' + esc(fr(r.valid_until)) + '</td><td class="qt-r">' + esc(money(r.total_ttc)) + '</td><td>' + pill(r.display_status) + '</td></tr>').join('') +
           '</tbody></table></div>'
         : '<p class="muted cl-empty">' + (q || status ? 'Aucun devis ne correspond à la recherche.' : 'Aucun devis pour le moment.') + '</p>';
+      updateBulk();
     } catch (e) {
       if (my === seq) body.innerHTML = '<div class="alert alert-error">' + esc(e.message) + '</div>';
     }
+  }
+  if (isAdmin) {
+    body.addEventListener('change', (e) => {
+      if (e.target.id === 'qtSelAll') {
+        const on = e.target.checked;
+        body.querySelectorAll('.qt-sel').forEach((cb) => { cb.checked = on; });
+        selected = new Set(on ? rows.map((r) => r.id) : []);
+        updateBulk();
+      } else if (e.target.classList.contains('qt-sel')) {
+        const id = Number(e.target.value);
+        if (e.target.checked) selected.add(id); else selected.delete(id);
+        updateBulk();
+      }
+    });
+    body.addEventListener('click', async (e) => {
+      if (e.target.closest('#qtBulkClear')) {
+        selected.clear();
+        body.querySelectorAll('.qt-sel').forEach((cb) => { cb.checked = false; });
+        updateBulk();
+        return;
+      }
+      if (e.target.closest('#qtBulkDel')) {
+        if (!selected.size) return;
+        if (!(await confirmDialog('Supprimer définitivement les ' + selected.size + ' devis sélectionnés ? Les contrats/factures liés seront détachés et conservés.', 'Supprimer'))) return;
+        try {
+          const r = await quotesApi.bulkDelete(Array.from(selected));
+          toast(r.deleted + ' devis supprimé(s)' + (r.skipped ? ' (' + r.skipped + ' ignoré(s))' : ''));
+          await load();
+        } catch (err) { toast(err.message, 'error'); }
+      }
+    });
   }
   root.querySelector('#qtQ').addEventListener('input', debounce((e) => { q = e.target.value.trim(); load(); }, 250));
   root.querySelector('#qtSt').addEventListener('change', (e) => { status = e.target.value; load(); });
@@ -58,26 +114,88 @@ export async function renderQuoteList(root) {
 function printQuote(d) {
   const c = d.company || {};
   const cl = d.client || {};
-  const rows = d.items.map((it) => '<tr><td>' + esc(it.description) + '</td><td class="r">' + esc(qty(it.quantity)) + '</td><td class="r">' + esc(money(it.unit_price)) +
-    '</td><td class="r">' + esc(String(it.discount).replace('.', ',')) + ' %</td><td class="r">' + esc(String(it.vat_rate).replace('.', ',')) + ' %</td><td class="r">' + esc(money(it.line_ht)) + '</td></tr>').join('');
+  const origin = location.origin;
+  const logoUrl = origin + '/img/logo.png';
+  const cName = c.name || 'À compléter';
+  const cAddr = c.address || 'À compléter';
+  const cPhone = c.phone || 'À compléter';
+  const cEmail = c.email || 'À compléter';
+  const cIfu = c.ifu || 'À compléter';
+  const cRccm = c.rccm || 'À compléter';
+
+  const rows = d.items.map((it) => '<tr><td>' + esc(it.description) + '</td><td class="r">' + esc(money(it.unit_price)) +
+    '</td><td class="r">' + esc(qty(it.quantity)) + '</td><td class="r">' + esc(String(it.discount).replace('.', ',')) + ' %</td><td class="r">' +
+    esc(String(it.vat_rate).replace('.', ',')) + ' %</td><td class="r">' + esc(money(it.line_ht)) + '</td></tr>').join('');
+
+  const expired = d.display_status === 'expire';
+  const mention = d.status === 'annule'
+    ? '<div class="cancel">DEVIS ANNULÉ : ' + esc(d.cancel_reason) + '</div>'
+    : expired
+      ? '<div class="expired">Devis expiré le ' + esc(fr(d.valid_until)) + '</div>'
+      : '';
+
   const html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' + esc(d.number) + '</title><style>' +
-    'body{font-family:Arial,sans-serif;font-size:12px;color:#0A1008;margin:24px}h1{font-size:22px;margin:0 0 4px;color:#157A00}' +
-    '.top{display:flex;justify-content:space-between;gap:24px;margin-bottom:22px}.box{line-height:1.5}.muted{color:#555}' +
-    'table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}th{background:#e9f7e4}.r{text-align:right}' +
-    '.tot{margin:14px 0 0 auto;width:300px}.tot td{border:0;padding:3px 0}.tot .g td{border-top:2px solid #0A1008;font-weight:bold;font-size:14px;padding-top:6px}' +
-    '.notes{margin-top:18px;white-space:pre-wrap}.cancel{color:#A12222;font-weight:bold;margin-top:10px}</style></head><body>' +
-    '<div class="top"><div class="box"><strong style="font-size:15px">' + esc(c.name) + '</strong><br>' + esc(c.address) + '<br>Tél. ' + esc(c.phone) + ' — ' + esc(c.email) +
-    '<br>IFU : ' + esc(c.ifu) + ' — RCCM : ' + esc(c.rccm) + '</div>' +
-    '<div class="box" style="text-align:right"><h1>DEVIS ' + esc(d.number) + '</h1>Émis le ' + esc(fr(d.issue_date)) + '<br>Valable jusqu’au ' + esc(fr(d.valid_until)) + '</div></div>' +
-    '<div class="box"><strong>Client</strong><br>' + esc(cl.name) + (cl.contact_name ? '<br>À l’attention de ' + esc(cl.contact_name) : '') +
-    (cl.address ? '<br>' + esc(cl.address) : '') + (cl.city ? ', ' + esc(cl.city) : '') + (cl.ifu ? '<br>IFU : ' + esc(cl.ifu) : '') + '</div>' +
-    (d.subject ? '<p><strong>Objet :</strong> ' + esc(d.subject) + '</p>' : '') +
-    '<table><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Remise</th><th class="r">TVA</th><th class="r">Total HT</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-    '<table class="tot"><tr><td>Total HT</td><td class="r">' + esc(money(d.total_ht)) + '</td></tr><tr><td>TVA</td><td class="r">' + esc(money(d.total_tva)) +
-    '</td></tr><tr class="g"><td>Total TTC</td><td class="r">' + esc(money(d.total_ttc)) + '</td></tr></table>' +
-    (d.notes ? '<div class="notes"><strong>Conditions et remarques</strong><br>' + esc(d.notes) + '</div>' : '') +
-    (d.status === 'annule' ? '<div class="cancel">DEVIS ANNULÉ — ' + esc(d.cancel_reason) + '</div>' : '') +
-    '</body></html>';
+    '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#0A1008;margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.page{max-width:780px;margin:0 auto;padding:0;min-height:260mm;display:flex;flex-direction:column}' +
+    '.brand{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:16px}' +
+    '.co-name{font-size:16px;font-weight:700;color:#0A1008;margin-bottom:4px}' +
+    '.co-lines{line-height:1.45;color:#222;font-size:11.5px}' +
+    '.logo{max-height:70px;max-width:210px;object-fit:contain}' +
+    '.title-row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin:14px 0 18px}' +
+    '.doc-title{font-size:32px;font-weight:800;color:#157A00;line-height:1;margin:0}' +
+    '.doc-meta{text-align:right;line-height:1.55;font-size:11.5px}.doc-meta strong{color:#0A1008}' +
+    '.client-line{display:flex;justify-content:space-between;gap:24px;margin-bottom:16px;font-size:11.5px}' +
+    '.cl-box{line-height:1.45}.cl-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin-bottom:2px}.cl-name{font-weight:700;font-size:13px}' +
+    'table.items{width:100%;border-collapse:collapse;margin-top:8px}' +
+    'table.items thead th{background:#157A00;color:#fff;font-weight:700;font-size:11.5px;padding:8px 8px;text-align:left;border:0}' +
+    'table.items thead th.r{text-align:right}' +
+    'table.items tbody td{padding:7px 8px;border:1px solid #d8e0d4;vertical-align:top}' +
+    'table.items tbody tr:nth-child(even) td{background:#f7faf5}' +
+    '.r{text-align:right;white-space:nowrap}' +
+    '.tot-wrap{display:flex;justify-content:flex-end;margin-top:0}' +
+    '.tot-table{width:290px;border-collapse:collapse;font-size:12px}' +
+    '.tot-table td{padding:6px 8px;border:1px solid #d8e0d4;text-align:right}' +
+    '.tot-table td.lbl{text-align:left;color:#222}' +
+    '.tot-table tr.grand td{background:#157A00;color:#fff;font-weight:700;font-size:13px;border-color:#157A00}' +
+    '.sum-row{display:flex;justify-content:space-between;gap:24px;margin-top:auto;padding-top:24px;align-items:flex-start}' +
+    '.notes{flex:1 1 auto;min-width:0;font-size:11.5px;white-space:pre-wrap;line-height:1.5;color:#222}' +
+    '.sign{flex:0 0 240px;text-align:center;font-size:11px;color:#222}' +
+    '.sign .line{border-top:1px solid #0A1008;margin-top:46px;padding-top:5px}' +
+    '.cancel{color:#A12222;font-weight:700;margin:12px 0;padding:8px 10px;border:1px solid #e6b8b8;background:#fdeeee;border-radius:4px}' +
+    '.expired{color:#8a5a00;font-weight:700;margin:12px 0;padding:8px 10px;border:1px solid #f0d9a8;background:#fff6e4;border-radius:4px}' +
+    '.foot{margin-top:18px;border-top:1.5px solid #157A00;padding-top:8px;font-size:10px;color:#555;text-align:center}' +
+    '</style></head><body><div class="page">' +
+    '<header class="brand">' +
+      '<div><div class="co-name">' + esc(cName) + '</div><div class="co-lines"><div>' + esc(cAddr) + '</div><div>Tél. ' + esc(cPhone) + ' | ' + esc(cEmail) +
+      '</div><div>IFU : ' + esc(cIfu) + ' | RCCM : ' + esc(cRccm) + '</div></div></div>' +
+      '<div><img class="logo" src="' + logoUrl + '" alt="Logo"></div>' +
+    '</header>' +
+    '<div class="title-row">' +
+      '<h1 class="doc-title">Devis</h1>' +
+      '<div class="doc-meta"><strong>Numéro :</strong> ' + esc(d.number) + '<br><strong>Date :</strong> ' + esc(fr(d.issue_date)) +
+      '<br><strong>Valable jusqu’au :</strong> ' + esc(fr(d.valid_until)) + '</div>' +
+    '</div>' +
+    '<div class="client-line">' +
+      '<div class="cl-box"><div class="cl-lbl">Client</div><div class="cl-name">' + esc(cl.name || '—') + '</div>' +
+        (cl.contact_name ? '<div>À l’attention de ' + esc(cl.contact_name) + '</div>' : '') +
+        (cl.address ? '<div>' + esc(cl.address) + '</div>' : '') +
+        ((cl.city || cl.country) ? '<div>' + esc([cl.city, cl.country].filter(Boolean).join(', ')) + '</div>' : '') +
+        (cl.ifu ? '<div>IFU : ' + esc(cl.ifu) + '</div>' : '') +
+      '</div>' +
+      (d.subject ? '<div class="cl-box" style="text-align:right"><div class="cl-lbl">Objet</div><div>' + esc(d.subject) + '</div></div>' : '') +
+    '</div>' +
+    '<table class="items"><thead><tr><th>Description</th><th class="r">Prix HT</th><th class="r">Qté</th><th class="r">Remise</th><th class="r">TVA</th><th class="r">Total HT</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div class="tot-wrap"><table class="tot-table"><tr><td class="lbl">Total HT</td><td>' + esc(money(d.total_ht)) + '</td></tr>' +
+      '<tr><td class="lbl">TVA</td><td>' + esc(money(d.total_tva)) + '</td></tr>' +
+      '<tr class="grand"><td class="lbl">TOTAL TTC</td><td>' + esc(money(d.total_ttc)) + '</td></tr></table></div>' +
+    mention +
+    '<div class="sum-row">' +
+      '<div class="notes">' + (d.notes ? '<strong>Conditions et remarques</strong><br>' + esc(d.notes) : '') + '</div>' +
+      '<div class="sign"><div>Bon pour accord<br>Le client</div><div class="line">Signature et date</div></div>' +
+    '</div>' +
+    '<footer class="foot">' + esc(cPhone) + ' | ' + esc(cEmail) + ' | IFU ' + esc(cIfu) + ' | RCCM ' + esc(cRccm) + '</footer>' +
+    '</div></body></html>';
+
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.appendChild(f);
@@ -89,7 +207,7 @@ function printQuote(d) {
     f.contentWindow.focus();
     f.contentWindow.print();
     setTimeout(() => f.remove(), 1000);
-  }, 300);
+  }, 600);
 }
 
 /* ---------- Fiche ---------- */
@@ -131,7 +249,7 @@ export async function renderQuoteDetail(root, params) {
       btn.push('<button type="button" class="btn btn-primary" data-mkinv>Créer une facture</button>');
     }
     btn.push('<button type="button" class="btn btn-ghost" data-print>Imprimer / PDF</button>');
-    if (me.role === 'admin' && ds === 'brouillon') btn.push('<button type="button" class="btn btn-danger" data-del>Supprimer le brouillon</button>');
+    if (me.role === 'admin') btn.push('<button type="button" class="btn btn-danger" data-del title="Supprimer le devis">' + icon('trash') + ' Supprimer</button>');
     let banner = '';
     if (ds === 'expire') banner = '<div class="cl-banner">Ce devis a expiré le ' + esc(fr(d.valid_until)) + '. Pour l’accepter, prolongez d’abord sa validité avec « Modifier ».</div>';
     else if (ds === 'annule') banner = '<div class="cl-banner">Devis annulé. Motif : ' + esc(d.cancel_reason) + '</div>';
@@ -231,12 +349,16 @@ export async function renderQuoteDetail(root, params) {
       return;
     }
     if (e.target.closest('[data-del]')) {
-      if (!(await confirmDialog('Supprimer définitivement le brouillon ' + d.number + ' ? Son numéro ne sera pas réutilisé.', 'Supprimer'))) return;
+      const nLinked = (d.linked ? d.linked.contracts + d.linked.invoices : 0);
+      const msg = nLinked
+        ? 'Supprimer définitivement le devis ' + d.number + ' ? Il est lié à ' + nLinked + ' document(s) (contrats/factures) qui seront conservés mais détachés de ce devis.'
+        : 'Supprimer définitivement le devis ' + d.number + ' ? Son numéro ne sera pas réutilisé.';
+      if (!(await confirmDialog(msg, 'Supprimer'))) return;
       if (busy) return;
       busy = true;
       try {
         await quotesApi.remove(id);
-        toast('Brouillon supprimé');
+        toast('Devis supprimé');
         location.hash = '#/quotes';
       } catch (err) {
         toast(err.message, 'error');
@@ -277,7 +399,7 @@ export async function renderQuoteForm(root, params, query) {
     crumb(cur ? cur.number : 'Nouveau devis') +
     '<form id="qtForm" class="card cl-form" novalidate>' +
       '<div class="form-grid">' +
-        '<div class="field"><label for="q_client">Client *</label><select id="q_client"' + (locked ? ' disabled' : '') + '><option value="">— Choisir un client —</option>' +
+        '<div class="field"><label for="q_client">Client *</label><select id="q_client"' + (locked ? ' disabled' : '') + '><option value="">Choisir un client...</option>' +
           clients.map((c) => '<option value="' + c.id + '"' + (c.id === selId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>' +
         '<div class="field"><label for="q_subject">Objet du devis</label><input id="q_subject" maxlength="200" value="' + esc(cur ? cur.subject : '') + '"></div>' +
         '<div class="field"><label for="q_issue">Date d’émission *</label><input id="q_issue" type="date" value="' + esc(issue) + '"></div>' +

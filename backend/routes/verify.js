@@ -69,7 +69,7 @@ pageRouter.get('/:code', (req, res) => {
   }
   const d = invoiceData(inv);
   const ok = d.cancelled
-    ? '<div class="warn">Facture annulée' + (d.cancel_reason ? ' — ' + esc(d.cancel_reason) : '') + '</div>'
+    ? '<div class="warn">Facture annulée' + (d.cancel_reason ? ' : ' + esc(d.cancel_reason) : '') + '</div>'
     : '<div class="ok">Facture authentique</div>';
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vérification ${esc(d.number || '')}</title><style>
 body{font-family:Arial,sans-serif;background:#f5f8f3;color:#0a1008;margin:0;padding:24px}
@@ -81,7 +81,7 @@ table{width:100%;border-collapse:collapse;margin-top:14px}td{padding:8px 0;borde
 td.k{color:#555;width:42%}.muted{color:#666;font-size:13px}
 </style></head><body><div class="card">
 <h1>Vérification de facture</h1>
-<p class="muted">2A SIDOF SERVICES — contrôle d'authenticité</p>
+<p class="muted">2A SIDOF SERVICES - contrôle d'authenticité</p>
 ${ok}
 <table>
 <tr><td class="k">Numéro de facture</td><td><strong>${esc(d.number || '—')}</strong></td></tr>

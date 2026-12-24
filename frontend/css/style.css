@@ -1629,3 +1629,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .fa-pill.fa-brouillon_annule{background:#EEF0EC;color:#7a857a;text-decoration:line-through}
 @media (max-width:900px){.fa-totals{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:520px){.fa-totals{grid-template-columns:1fr}.fa-tab{padding:10px 12px}}
+
+/* Sélection multiple (devis, contrats, factures) */
+.cl-bulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px;background:#fff4f4;border:1px solid #f0caca;border-radius:10px}
+.cl-bulk[hidden]{display:none}
+.cl-bulk strong{color:#A12222;font-size:.92rem}
+.cl-checkcol{width:36px;text-align:center}
+.cl-sel{width:16px;height:16px;accent-color:#157A00;cursor:pointer;vertical-align:middle}

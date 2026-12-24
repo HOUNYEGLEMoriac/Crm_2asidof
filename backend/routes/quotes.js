@@ -153,7 +153,7 @@ router.post('/', (req, res) => {
     return { id, number, ttc: t.ttc };
   });
   const out = tx.immediate();
-  log(req.user, 'quote_create', 'quote', out.id, out.number, cl.name + ' — ' + money(out.ttc));
+  log(req.user, 'quote_create', 'quote', out.id, out.number, cl.name + ' - ' + money(out.ttc));
   res.status(201).json(detail(out.id));
 });
 
@@ -207,7 +207,7 @@ router.post('/:id/status', (req, res) => {
     db.prepare("UPDATE quotes SET status = ?, updated_at = datetime('now') WHERE id = ?").run(to, id);
     log(req.user, to === 'accepte' ? 'quote_accept' : 'quote_refuse', 'quote', id, cur.number, money(cur.total_ttc));
     if (to === 'accepte') {
-      try { notifyStaff('Devis ' + cur.number + ' accepté — prêt pour contrat/facture', '#/quotes/' + id, null, req.user.id); } catch (e) { /* non bloquant */ }
+      try { notifyStaff('Devis ' + cur.number + ' accepté : prêt pour contrat/facture', '#/quotes/' + id, null, req.user.id); } catch (e) { /* non bloquant */ }
     }
   } else if (to === 'annule') {
     const reason = s(req.body.reason, 300);
@@ -225,18 +225,45 @@ router.post('/:id/status', (req, res) => {
   res.json(detail(id));
 });
 
-// Suppression : administrateur seulement, brouillon seulement. Le numéro n'est jamais réutilisé.
+// Suppression : administrateur seulement, tous statuts. Détache les contrats/factures liés. Le numéro n'est jamais réutilisé.
 router.delete('/:id', adminOnly, (req, res) => {
   const id = rid(req.params.id);
   const cur = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
   if (!cur) return res.status(404).json({ error: 'Devis introuvable.' });
-  if (cur.status !== 'brouillon') return res.status(409).json({ error: 'Seul un brouillon peut être supprimé : un devis émis s’annule.' });
+  const l = linked(id);
   db.transaction(() => {
+    if (hasTable('contracts')) db.prepare('UPDATE contracts SET quote_id = NULL WHERE quote_id = ?').run(id);
+    if (hasTable('invoices')) db.prepare('UPDATE invoices SET quote_id = NULL WHERE quote_id = ?').run(id);
     db.prepare('DELETE FROM quote_items WHERE quote_id = ?').run(id);
     db.prepare('DELETE FROM quotes WHERE id = ?').run(id);
   })();
-  log(req.user, 'quote_delete', 'quote', id, cur.number, 'Brouillon supprimé');
+  const det = (l.contracts || l.invoices)
+    ? ' - documents liés détachés (' + (l.contracts ? l.contracts + ' contrat(s)' : '') + (l.contracts && l.invoices ? ', ' : '') + (l.invoices ? l.invoices + ' facture(s)' : '') + ')'
+    : '';
+  log(req.user, 'quote_delete', 'quote', id, cur.number, 'Supprimé (statut : ' + cur.status + ')' + det);
   res.json({ ok: true });
+});
+
+
+// Suppression groupée : administrateur seulement, tous statuts, détache les documents liés
+router.post('/bulk', adminOnly, (req, res) => {
+  const ids = [...new Set((Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500);
+  if (!ids.length) return res.status(400).json({ error: 'Aucun devis sélectionné.' });
+  const deleted = [], skipped = [];
+  db.transaction(() => {
+    for (const id of ids) {
+      const cur = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
+      if (!cur) { skipped.push({ id, reason: 'introuvable' }); continue; }
+      const l = linked(id);
+      if (hasTable('contracts')) db.prepare('UPDATE contracts SET quote_id = NULL WHERE quote_id = ?').run(id);
+      if (hasTable('invoices')) db.prepare('UPDATE invoices SET quote_id = NULL WHERE quote_id = ?').run(id);
+      db.prepare('DELETE FROM quote_items WHERE quote_id = ?').run(id);
+      db.prepare('DELETE FROM quotes WHERE id = ?').run(id);
+      deleted.push({ id, number: cur.number, status: cur.status });
+      log(req.user, 'quote_delete', 'quote', id, cur.number, 'Suppression groupée' + (l.contracts || l.invoices ? ' - documents liés détachés' : ''));
+    }
+  })();
+  res.json({ ok: true, deleted: deleted.length, skipped: skipped.length, skipped_details: skipped });
 });
 
 module.exports = router;

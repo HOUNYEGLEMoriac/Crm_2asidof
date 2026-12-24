@@ -143,7 +143,7 @@ router.post('/from-quote/:qid', h((req, res) => {
     return nid;
   })();
   const inv = detail(id);
-  log(req.user, 'invoice_create', 'invoice', id, lab(inv), cl.name + ' — depuis le devis ' + q.number + ' — ' + money(inv.total_ttc));
+  log(req.user, 'invoice_create', 'invoice', id, lab(inv), cl.name + ' - depuis le devis ' + q.number + ' - ' + money(inv.total_ttc));
   res.status(201).json(inv);
 }));
 
@@ -166,7 +166,7 @@ router.post('/', h((req, res) => {
     return nid;
   })();
   const inv = detail(id);
-  log(req.user, 'invoice_create', 'invoice', id, lab(inv), cl.name + ' — ' + money(inv.total_ttc));
+  log(req.user, 'invoice_create', 'invoice', id, lab(inv), cl.name + ' - ' + money(inv.total_ttc));
   res.status(201).json(inv);
 }));
 
@@ -222,7 +222,7 @@ router.post('/:id/issue', h((req, res) => {
       .run(number, t, JSON.stringify(snapC), JSON.stringify(company()), verifyCode, id);
     return { number, ttc: cur.total_ttc, client: cl.name, due: cur.due_date };
   }).immediate();
-  log(req.user, 'invoice_issue', 'invoice', id, out.number, out.client + ' — ' + money(out.ttc) + ' — échéance ' + fr(out.due));
+  log(req.user, 'invoice_issue', 'invoice', id, out.number, out.client + ' - ' + money(out.ttc) + ' - échéance ' + fr(out.due));
   res.json(detail(id));
 }));
 
@@ -269,8 +269,8 @@ router.post('/:id/payments', h((req, res) => {
     db.prepare('INSERT INTO payments (invoice_id, paid_at, amount, method, reference, created_by) VALUES (?,?,?,?,?,?)').run(id, paid_at, amount, method, reference, req.user.id);
     return { cur, before: disp(cur, paid, t), after: disp(cur, paid + amount, t), left: balance - amount };
   }).immediate();
-  log(req.user, 'payment_add', 'invoice', id, out.cur.number, money(amount) + ' — ' + METHODS[method] + (reference ? ' (réf. ' + reference + ')' : '') + ' — reste ' + money(out.left) + ' — statut : ' + out.before + ' → ' + out.after);
-  try { notifyStaff('Paiement de ' + money(amount) + ' sur ' + out.cur.number + ' — reste ' + money(out.left), '#/invoices/' + id, null, req.user.id); } catch (e) { /* non bloquant */ }
+  log(req.user, 'payment_add', 'invoice', id, out.cur.number, money(amount) + ' - ' + METHODS[method] + (reference ? ' (réf. ' + reference + ')' : '') + ' - reste ' + money(out.left) + ' - statut : ' + out.before + ' → ' + out.after);
+  try { notifyStaff('Paiement de ' + money(amount) + ' sur ' + out.cur.number + ' - reste ' + money(out.left), '#/invoices/' + id, null, req.user.id); } catch (e) { /* non bloquant */ }
   res.status(201).json(detail(id));
 }));
 
@@ -288,7 +288,7 @@ router.delete('/:id/payments/:pid', adminOnly, h((req, res) => {
     db.prepare('DELETE FROM payments WHERE id = ?').run(pid);
     return { cur, p, before: disp(cur, paid, t), after: disp(cur, paid - p.amount, t) };
   }).immediate();
-  log(req.user, 'payment_delete', 'invoice', id, out.cur.number, 'Paiement de ' + money(out.p.amount) + ' du ' + fr(out.p.paid_at) + ' (' + METHODS[out.p.method] + ') supprimé — statut : ' + out.before + ' → ' + out.after);
+  log(req.user, 'payment_delete', 'invoice', id, out.cur.number, 'Paiement de ' + money(out.p.amount) + ' du ' + fr(out.p.paid_at) + ' (' + METHODS[out.p.method] + ') supprimé - statut : ' + out.before + ' → ' + out.after);
   res.json(detail(id));
 }));
 
@@ -304,6 +304,30 @@ router.delete('/:id', adminOnly, h((req, res) => {
   })();
   log(req.user, 'invoice_delete', 'invoice', id, lab(cur), 'Brouillon supprimé');
   res.json({ ok: true });
+}));
+
+
+// Suppression groupée : administrateur seulement, brouillons non numérotés uniquement
+router.post('/bulk', adminOnly, h((req, res) => {
+  const ids = [...new Set((Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500);
+  if (!ids.length) throw new Fail(400, 'Aucune facture sélectionnée.');
+  const deleted = [], skipped = [];
+  db.transaction(() => {
+    for (const id of ids) {
+      const cur = db.prepare('SELECT * FROM invoices WHERE id = ?').get(id);
+      if (!cur) { skipped.push({ id, reason: 'introuvable' }); continue; }
+      const deletable = cur.status === 'brouillon' || (cur.status === 'annulee' && !cur.number);
+      if (!deletable) {
+        skipped.push({ id, number: cur.number, status: cur.status, reason: cur.number ? 'facture émise (numérotée)' : 'statut non supprimable' });
+        continue;
+      }
+      db.prepare('DELETE FROM invoice_items WHERE invoice_id = ?').run(id);
+      db.prepare('DELETE FROM invoices WHERE id = ?').run(id);
+      deleted.push({ id, number: cur.number, status: cur.status });
+      log(req.user, 'invoice_delete', 'invoice', id, lab(cur), 'Suppression groupée');
+    }
+  })();
+  res.json({ ok: true, deleted: deleted.length, skipped: skipped.length, skipped_details: skipped });
 }));
 
 module.exports = router;

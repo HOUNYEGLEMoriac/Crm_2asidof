@@ -100,7 +100,7 @@ router.post('/from-quote/:qid', (req, res) => {
     return { id: Number(r.lastInsertRowid), number };
   });
   const out = tx.immediate();
-  log(req.user, 'contract_create', 'contract', out.id, out.number, cl.name + ' — depuis le devis ' + q.number + ' — ' + money(q.total_ttc));
+  log(req.user, 'contract_create', 'contract', out.id, out.number, cl.name + ' - depuis le devis ' + q.number + ' - ' + money(q.total_ttc));
   res.status(201).json(detail(out.id));
 });
 
@@ -125,7 +125,7 @@ router.post('/', (req, res) => {
     return { id: Number(r.lastInsertRowid), number };
   });
   const out = tx.immediate();
-  log(req.user, 'contract_create', 'contract', out.id, out.number, cl.name + ' — ' + money(d.amount));
+  log(req.user, 'contract_create', 'contract', out.id, out.number, cl.name + ' - ' + money(d.amount));
   res.status(201).json(detail(out.id));
 });
 
@@ -172,7 +172,7 @@ router.post('/:id/status', (req, res) => {
     if (cl && cl.status === 'archive') return res.status(400).json({ error: 'Ce client est archivé : désarchivez-le avant d’activer ce contrat.' });
     if (cur.end_date < today()) return res.status(400).json({ error: 'La date de fin est dépassée : corrigez-la (Modifier) avant d’activer le contrat.' });
     db.prepare("UPDATE contracts SET status = 'actif', updated_at = datetime('now') WHERE id = ?").run(id);
-    log(req.user, 'contract_activate', 'contract', id, cur.number, money(cur.amount) + ' — du ' + fr(cur.start_date) + ' au ' + fr(cur.end_date));
+    log(req.user, 'contract_activate', 'contract', id, cur.number, money(cur.amount) + ' - du ' + fr(cur.start_date) + ' au ' + fr(cur.end_date));
   } else if (to === 'termine') {
     if (cur.status !== 'actif') return res.status(409).json({ error: 'Seul un contrat actif peut être terminé.' });
     db.prepare("UPDATE contracts SET status = 'termine', updated_at = datetime('now') WHERE id = ?").run(id);
@@ -204,6 +204,28 @@ router.delete('/:id', adminOnly, (req, res) => {
   db.prepare('DELETE FROM contracts WHERE id = ?').run(id);
   log(req.user, 'contract_delete', 'contract', id, cur.number, 'Brouillon supprimé');
   res.json({ ok: true });
+});
+
+
+// Suppression groupée : administrateur seulement, brouillons et annulés uniquement
+router.post('/bulk', adminOnly, (req, res) => {
+  const ids = [...new Set((Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500);
+  if (!ids.length) return res.status(400).json({ error: 'Aucun contrat sélectionné.' });
+  const deleted = [], skipped = [];
+  db.transaction(() => {
+    for (const id of ids) {
+      const cur = db.prepare('SELECT * FROM contracts WHERE id = ?').get(id);
+      if (!cur) { skipped.push({ id, reason: 'introuvable' }); continue; }
+      if (!['brouillon', 'annule'].includes(cur.status)) {
+        skipped.push({ id, number: cur.number, status: cur.status, reason: 'statut non supprimable' });
+        continue;
+      }
+      db.prepare('DELETE FROM contracts WHERE id = ?').run(id);
+      deleted.push({ id, number: cur.number, status: cur.status });
+      log(req.user, 'contract_delete', 'contract', id, cur.number, 'Suppression groupée');
+    }
+  })();
+  res.json({ ok: true, deleted: deleted.length, skipped: skipped.length, skipped_details: skipped });
 });
 
 module.exports = router;

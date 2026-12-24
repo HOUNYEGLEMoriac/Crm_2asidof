@@ -37,4 +37,5 @@ export const invoicesApi = {
   addPayment: (id, b) => call('/' + id + '/payments', { method: 'POST', body: b }),
   deletePayment: (id, pid) => call('/' + id + '/payments/' + pid, { method: 'DELETE' }),
   remove: (id) => call('/' + id, { method: 'DELETE' }),
+  bulkDelete: (ids) => call('/bulk', { method: 'POST', body: { ids } }),
 };

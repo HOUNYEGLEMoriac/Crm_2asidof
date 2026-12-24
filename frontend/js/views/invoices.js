@@ -26,6 +26,9 @@ const kpi = (name, val, sub, cls) => '<div class="fa-kpi ' + (cls || '') + '"><s
 export async function renderInvoiceList(root) {
   let status = '';
   let q = '';
+  const isAdmin = (session.user || {}).role === 'admin';
+  let rows = [];
+  let selected = new Set();
   root.innerHTML = tabs('f') +
     '<div class="cl-bar">' +
       '<input id="faQ" type="search" class="cl-q" placeholder="Rechercher une facture (numéro, client, objet, devis)…" aria-label="Rechercher une facture">' +
@@ -39,6 +42,18 @@ export async function renderInvoiceList(root) {
   const body = root.querySelector('#faBody');
   const tot = root.querySelector('#faTot');
   let seq = 0;
+  function updateBulk() {
+    if (!isAdmin) return;
+    const bar = body.querySelector('#faBulk');
+    const cnt = body.querySelector('#faBulkCount');
+    if (bar) bar.hidden = selected.size === 0;
+    if (cnt) cnt.textContent = selected.size + ' sélectionné(s)';
+    const sa = body.querySelector('#faSelAll');
+    if (sa && rows.length) {
+      sa.checked = selected.size === rows.length;
+      sa.indeterminate = selected.size > 0 && selected.size < rows.length;
+    }
+  }
   async function load() {
     const my = ++seq;
     try {
@@ -48,17 +63,58 @@ export async function renderInvoiceList(root) {
       tot.innerHTML = '<div class="fa-totals">' + kpi('Facturé', t.billed) + kpi('Encaissé', t.collected) + kpi('Reste à encaisser', t.rest) +
         kpi('En retard', t.late, t.late_count ? t.late_count + (t.late_count > 1 ? ' factures' : ' facture') : '', t.late ? 'fa-late' : '') + '</div>' +
         '<p class="muted fa-note">Les totaux ne comptent que les factures émises.</p>';
-      const rows = res.rows;
+      rows = res.rows;
+      selected = new Set();
+      const bulk = isAdmin
+        ? '<div class="cl-bulk" id="faBulk" hidden><strong id="faBulkCount">0 sélectionné(s)</strong>' +
+          '<button type="button" class="btn btn-danger btn-sm" id="faBulkDel">Supprimer la sélection</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="faBulkClear">Tout désélectionner</button></div>'
+        : '';
+      const checkHead = isAdmin ? '<th class="cl-checkcol"><input type="checkbox" id="faSelAll" class="cl-sel" aria-label="Tout sélectionner"></th>' : '';
       body.innerHTML = rows.length
-        ? '<div class="cl-wrap"><table class="cl-table"><thead><tr><th>Numéro</th><th>Client</th><th>Objet</th><th>Échéance</th><th class="fa-r">Montant TTC</th><th class="fa-r">Reste à payer</th><th>Statut</th></tr></thead><tbody>' +
-          rows.map((r) => '<tr><td><a class="cl-name" href="#/invoices/' + r.id + '">' + esc(label(r)) + '</a></td><td>' + esc(r.client_name) + '</td><td>' + esc(r.subject || '—') +
+        ? bulk + '<div class="cl-wrap"><table class="cl-table"><thead><tr>' + checkHead + '<th>Numéro</th><th>Client</th><th>Objet</th><th>Échéance</th><th class="fa-r">Montant TTC</th><th class="fa-r">Reste à payer</th><th>Statut</th></tr></thead><tbody>' +
+          rows.map((r) => '<tr>' + (isAdmin ? '<td class="cl-checkcol"><input type="checkbox" class="cl-sel fa-sel" value="' + r.id + '" aria-label="Sélectionner ' + esc(label(r)) + '"></td>' : '') +
+            '<td><a class="cl-name" href="#/invoices/' + r.id + '">' + esc(label(r)) + '</a></td><td>' + esc(r.client_name) + '</td><td>' + esc(r.subject || '—') +
             '</td><td>' + (r.status === 'emise' ? esc(fr(r.due_date)) : '—') + '</td><td class="fa-r">' + esc(money(r.total_ttc)) + '</td><td class="fa-r">' +
             (r.status === 'emise' ? esc(money(r.balance)) : '—') + '</td><td>' + pill(r.display_status) + '</td></tr>').join('') +
           '</tbody></table></div>'
         : '<p class="muted cl-empty">' + (q || status ? 'Aucune facture ne correspond à la recherche.' : 'Aucune facture pour le moment.') + '</p>';
+      updateBulk();
     } catch (e) {
       if (my === seq) body.innerHTML = '<div class="alert alert-error">' + esc(e.message) + '</div>';
     }
+  }
+  if (isAdmin) {
+    body.addEventListener('change', (e) => {
+      if (e.target.id === 'faSelAll') {
+        const on = e.target.checked;
+        body.querySelectorAll('.fa-sel').forEach((cb) => { cb.checked = on; });
+        selected = new Set(on ? rows.map((r) => r.id) : []);
+        updateBulk();
+      } else if (e.target.classList.contains('fa-sel')) {
+        const id = Number(e.target.value);
+        if (e.target.checked) selected.add(id); else selected.delete(id);
+        updateBulk();
+      }
+    });
+    body.addEventListener('click', async (e) => {
+      if (e.target.closest('#faBulkClear')) {
+        selected.clear();
+        body.querySelectorAll('.fa-sel').forEach((cb) => { cb.checked = false; });
+        updateBulk();
+        return;
+      }
+      if (e.target.closest('#faBulkDel')) {
+        if (!selected.size) return;
+        if (!(await confirmDialog('Supprimer les ' + selected.size + ' factures sélectionnées ? Seuls les brouillons non numérotés seront supprimés ; les factures émises seront ignorées (annulez-les plutôt).', 'Supprimer'))) return;
+        try {
+          const r = await invoicesApi.bulkDelete(Array.from(selected));
+          if (r.skipped) toast(r.deleted + ' supprimée(s), ' + r.skipped + ' ignorée(s) (facture émise ou statut non supprimable)', 'error');
+          else toast(r.deleted + ' facture(s) supprimée(s)');
+          await load();
+        } catch (err) { toast(err.message, 'error'); }
+      }
+    });
   }
   root.querySelector('#faQ').addEventListener('input', debounce((e) => { q = e.target.value.trim(); load(); }, 250));
   root.querySelector('#faSt').addEventListener('change', (e) => { status = e.target.value; load(); });
@@ -68,6 +124,7 @@ export async function renderInvoiceList(root) {
   });
   load();
 }
+
 /* ---------- Paiements reçus ---------- */
 export async function renderPaymentList(root) {
   let q = '', method = '', from = '', to = '';
@@ -136,13 +193,13 @@ function printInvoice(d) {
 
   const pays = d.payments.length
     ? '<div class="pays"><div class="pays-t">Paiements reçus</div>' +
-      d.payments.map((p) => '<div class="kv"><span>' + esc(fr(p.paid_at)) + ' — ' + esc(METHODS[p.method] || p.method) + '</span><span>' + esc(money(p.amount)) + '</span></div>').join('') +
+      d.payments.map((p) => '<div class="kv"><span>' + esc(fr(p.paid_at)) + ' - ' + esc(METHODS[p.method] || p.method) + '</span><span>' + esc(money(p.amount)) + '</span></div>').join('') +
       '</div>'
     : '';
 
   const qrBlock = code
     ? '<div class="qr-box"><img src="' + qrUrl + '" alt="QR de vérification" class="qr-img"><div class="qr-cap">Scanner pour vérifier</div></div>'
-    : '<div class="qr-box qr-draft"><div class="qr-draft-txt">Brouillon<br>QR disponible<br>après émission</div></div>';
+    : '<div class="qr-box"><div class="qr-draft">Brouillon<br>QR disponible<br>après émission</div></div>';
 
   const clientHtml = '<div class="cl-name">' + esc(cl.name || '—') + '</div>' +
     (cl.contact_name ? '<div>À l’attention de ' + esc(cl.contact_name) + '</div>' : '') +
@@ -158,6 +215,7 @@ function printInvoice(d) {
     '.hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:20px}' +
     '.co-name{font-size:16px;font-weight:700;color:#0A1008;margin-bottom:4px}' +
     '.co-lines{line-height:1.45;color:#222;font-size:11.5px}.co-lines .muted{color:#555}' +
+    '.co-lines .nowrap{white-space:nowrap}' +
     '.logo-wrap{flex:0 0 auto;text-align:right}.logo{max-height:64px;max-width:210px;object-fit:contain}' +
     '.meta{display:flex;justify-content:space-between;gap:28px;margin-bottom:18px;font-size:12px}' +
     '.meta-l{line-height:1.55;min-width:210px}.kv{display:flex;gap:10px;justify-content:space-between}.kv span:first-child{color:#333}' +
@@ -180,18 +238,19 @@ function printInvoice(d) {
     '.pays{margin-top:10px;padding-top:8px;border-top:1px solid #ccc}.pays-t{font-weight:700;margin-bottom:3px}.pays .kv{font-size:11px;padding:1px 0}' +
     '.cut{border-top:1.5px dashed #9aa39a;margin:26px 0 14px;position:relative}' +
     '.cut::before{content:"✂";position:absolute;left:0;top:-9px;background:#fff;padding-right:8px;color:#777;font-size:14px}' +
-    '.receipt{display:grid;grid-template-columns:1fr 1.05fr 1.25fr;gap:18px;align-items:start;page-break-inside:avoid;break-inside:avoid;font-size:11px}' +
+    '.receipt{display:grid;grid-template-columns:1fr 1.35fr 118px;gap:18px;align-items:start;page-break-inside:avoid;break-inside:avoid;font-size:11px}' +
     '.r-col{padding-right:8px}.r-col+.r-col{border-left:1.5px dashed #bbb;padding-left:16px}' +
     '.r-col h3{margin:0 0 8px;font-size:13px;color:#0A1008}' +
     '.r-line{line-height:1.5;margin-bottom:6px}.r-line strong{display:block;font-size:11px;margin-bottom:2px}' +
-    '.qr-box{text-align:left}.qr-img{width:118px;height:118px;display:block;background:#fff}' +
-    '.qr-cap{font-size:10px;color:#555;margin-top:4px}.qr-draft{width:118px;height:118px;border:1px dashed #aaa;display:flex;align-items:center;justify-content:center;text-align:center;color:#666;font-size:10px;line-height:1.35}' +
-    '.code-url{font-family:monospace;font-size:10px;word-break:break-all;color:#222;background:#f3f6f1;border:1px solid #dce4d8;padding:5px 6px;border-radius:4px;margin-top:4px}' +
+    '.r-col.qr-col{border-left:1.5px dashed #bbb;padding-left:14px;padding-top:38px;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;text-align:right}' +
+    '.qr-box{text-align:right}.qr-img{width:104px;height:104px;display:block;background:#fff;margin-left:auto}' +
+    '.qr-cap{font-size:10px;color:#555;margin-top:4px;text-align:right}.qr-draft{width:104px;height:104px;border:1px dashed #aaa;display:flex;align-items:center;justify-content:center;text-align:center;color:#666;font-size:10px;line-height:1.35}' +
+    '.code-url{font-family:monospace;font-size:9.5px;word-break:break-all;color:#222;background:#f3f6f1;border:1px solid #dce4d8;padding:5px 6px;border-radius:4px;margin-top:4px}' +
     '</style></head><body><div class="page">' +
     '<header class="hdr">' +
       '<div class="co"><div class="co-name">' + esc(cName) + '</div>' +
-        '<div class="co-lines"><div>' + esc(cAddr) + '</div><div>Tél. ' + esc(cPhone) + ' — ' + esc(cEmail) + '</div>' +
-        '<div>IFU : ' + esc(cIfu) + ' — RCCM : ' + esc(cRccm) + '</div></div></div>' +
+        '<div class="co-lines"><div>' + esc(cAddr) + '</div><div>Tél. ' + esc(cPhone) + ' | ' + esc(cEmail) + '</div>' +
+        '<div class="nowrap">IFU : ' + esc(cIfu) + ' | RCCM : ' + esc(cRccm) + '</div></div></div>' +
       '<div class="logo-wrap"><img class="logo" src="' + logoUrl + '" alt="Logo 2A SIDOF SERVICES"></div>' +
     '</header>' +
     '<section class="meta">' +
@@ -208,7 +267,7 @@ function printInvoice(d) {
     '<table class="items"><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Remise</th><th class="r">TVA</th><th class="r">Total HT</th></tr></thead><tbody>' + rows + '</tbody></table>' +
     '<div class="sum-wrap">' +
       '<div class="notes-left">' +
-        (d.status === 'annulee' ? '<div class="cancel">FACTURE ANNULÉE — ' + esc(d.cancel_reason) + '</div>' : '') +
+        (d.status === 'annulee' ? '<div class="cancel">FACTURE ANNULÉE : ' + esc(d.cancel_reason) + '</div>' : '') +
         (d.notes ? '<div><strong>Conditions et remarques</strong><br>' + esc(d.notes) + '</div>' : '') +
       '</div>' +
       '<div class="totals">' +
@@ -229,12 +288,12 @@ function printInvoice(d) {
         '<div class="r-line"><strong>Reste à payer</strong>' + esc(money(d.balance)) + '</div>' +
         '<div class="r-line"><strong>Client</strong>' + esc(cl.name || '—') + '</div>' +
       '</div>' +
-      '<div class="r-col">' + qrBlock + '</div>' +
       '<div class="r-col"><h3>Vérification d’authenticité</h3>' +
         '<div class="r-line">Scannez le QR code ou ouvrez l’adresse ci-dessous pour confirmer que cette facture a bien été émise par ' + esc(cName) + '.</div>' +
         (code ? '<div class="r-line"><strong>Code de vérification</strong><span style="font-family:monospace;word-break:break-all">' + esc(code) + '</span></div><div class="code-url">' + esc(verifyUrl) + '</div>' : '<div class="r-line">Brouillon : aucun code de vérification tant que la facture n’est pas émise.</div>') +
-        '<div class="r-line" style="margin-top:8px"><strong>Société</strong>' + esc(cName) + '<br>IFU : ' + esc(cIfu) + ' — RCCM : ' + esc(cRccm) + '</div>' +
+        '<div class="r-line" style="margin-top:8px"><strong>Société</strong>' + esc(cName) + '<br><span class="nowrap">IFU : ' + esc(cIfu) + ' | RCCM : ' + esc(cRccm) + '</span></div>' +
       '</div>' +
+      '<div class="r-col qr-col">' + qrBlock + '</div>' +
     '</section>' +
     '</div></body></html>';
 
@@ -420,7 +479,7 @@ export async function renderInvoiceForm(root, params, query) {
     (locked ? '<div class="cl-banner">Facture issue du devis ' + esc(cur.quote_number || ('#' + cur.quote_id)) + ' : le client ne peut pas être changé. Le plafond de facturation du devis est contrôlé à l’émission.</div>' : '') +
     '<form id="faForm" class="card cl-form" novalidate>' +
       '<div class="form-grid">' +
-        '<div class="field"><label for="f_client">Client *</label><select id="f_client"' + (locked ? ' disabled' : '') + '><option value="">— Choisir un client —</option>' +
+        '<div class="field"><label for="f_client">Client *</label><select id="f_client"' + (locked ? ' disabled' : '') + '><option value="">Choisir un client...</option>' +
           clients.map((c) => '<option value="' + c.id + '"' + (c.id === selId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>' +
         '<div class="field"><label for="f_subject">Objet de la facture</label><input id="f_subject" maxlength="200" value="' + esc(cur ? cur.subject : '') + '"></div>' +
         '<div class="field"><label for="f_due">Échéance de paiement *</label><input id="f_due" type="date" value="' + esc(cur ? cur.due_date : addDays(isoDate(new Date()), 30)) + '"></div>' +

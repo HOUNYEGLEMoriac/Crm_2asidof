@@ -71,13 +71,13 @@ function materializeFor(user) {
       const keyBase = a.id + '-' + a.date + '-' + a.start_time;
       if (a.date === t) {
         if (startMin >= nowMin) {
-          notify(user.id, null, 'Rappel : rendez-vous aujourd’hui à ' + a.start_time + ' — ' + a.title, '#/calendar', 'rdv-day-' + keyBase);
+          notify(user.id, null, 'Rappel : rendez-vous aujourd’hui à ' + a.start_time + ' : ' + a.title, '#/calendar', 'rdv-day-' + keyBase);
           if (startMin <= nowMin + 60) {
-            notify(user.id, null, 'Rappel : rendez-vous dans moins d’une heure à ' + a.start_time + ' — ' + a.title, '#/calendar', 'rdv-h1-' + keyBase);
+            notify(user.id, null, 'Rappel : rendez-vous dans moins d’une heure à ' + a.start_time + ' : ' + a.title, '#/calendar', 'rdv-h1-' + keyBase);
           }
         }
       } else if (a.date === tomorrow) {
-        notify(user.id, null, 'Rappel : rendez-vous demain à ' + a.start_time + ' — ' + a.title, '#/calendar', 'rdv-d1-' + keyBase);
+        notify(user.id, null, 'Rappel : rendez-vous demain à ' + a.start_time + ' : ' + a.title, '#/calendar', 'rdv-d1-' + keyBase);
       }
     }
   } catch (e) { /* non bloquant */ }
@@ -106,9 +106,9 @@ function materializeFor(user) {
     for (const i of invs) {
       if (!(i.balance > 0)) continue;
       if (i.due_date < t) {
-        notifyStaff('Facture ' + i.number + ' en retard (échéance ' + fr(i.due_date) + ') — reste ' + money(i.balance), '#/invoices/' + i.id, 'invoice-late-' + i.id + '-' + i.due_date, null);
+        notifyStaff('Facture ' + i.number + ' en retard (échéance ' + fr(i.due_date) + ') - reste ' + money(i.balance), '#/invoices/' + i.id, 'invoice-late-' + i.id + '-' + i.due_date, null);
       } else {
-        notifyStaff('Facture ' + i.number + ' à échéance le ' + fr(i.due_date) + ' — reste ' + money(i.balance), '#/invoices/' + i.id, 'invoice-soon-' + i.id + '-' + i.due_date, null);
+        notifyStaff('Facture ' + i.number + ' à échéance le ' + fr(i.due_date) + ' - reste ' + money(i.balance), '#/invoices/' + i.id, 'invoice-soon-' + i.id + '-' + i.due_date, null);
       }
     }
   } catch (e) { /* non bloquant */ }

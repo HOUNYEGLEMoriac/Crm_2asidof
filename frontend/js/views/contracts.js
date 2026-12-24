@@ -15,6 +15,9 @@ const plusYear = (iso) => { const d = new Date(iso + 'T00:00:00'); d.setFullYear
 export async function renderContractList(root) {
   let status = '';
   let q = '';
+  const isAdmin = (session.user || {}).role === 'admin';
+  let rows = [];
+  let selected = new Set();
   root.innerHTML =
     '<div class="cl-bar">' +
       '<input id="ctQ" type="search" class="cl-q" placeholder="Rechercher un contrat (numéro, client, objet, devis)…" aria-label="Rechercher un contrat">' +
@@ -25,21 +28,75 @@ export async function renderContractList(root) {
     '<section class="card cl-card"><div id="ctBody"><div class="loader">Chargement…</div></div></section>';
   const body = root.querySelector('#ctBody');
   let seq = 0;
+  function updateBulk() {
+    if (!isAdmin) return;
+    const bar = body.querySelector('#ctBulk');
+    const cnt = body.querySelector('#ctBulkCount');
+    if (bar) bar.hidden = selected.size === 0;
+    if (cnt) cnt.textContent = selected.size + ' sélectionné(s)';
+    const sa = body.querySelector('#ctSelAll');
+    if (sa && rows.length) {
+      sa.checked = selected.size === rows.length;
+      sa.indeterminate = selected.size > 0 && selected.size < rows.length;
+    }
+  }
   async function load() {
     const my = ++seq;
     try {
-      const rows = await contractsApi.list(status, q);
+      const list = await contractsApi.list(status, q);
       if (my !== seq) return;
+      rows = Array.isArray(list) ? list : [];
+      selected = new Set();
+      const bulk = isAdmin
+        ? '<div class="cl-bulk" id="ctBulk" hidden><strong id="ctBulkCount">0 sélectionné(s)</strong>' +
+          '<button type="button" class="btn btn-danger btn-sm" id="ctBulkDel">Supprimer la sélection</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="ctBulkClear">Tout désélectionner</button></div>'
+        : '';
+      const checkHead = isAdmin ? '<th class="cl-checkcol"><input type="checkbox" id="ctSelAll" class="cl-sel" aria-label="Tout sélectionner"></th>' : '';
       body.innerHTML = rows.length
-        ? '<div class="cl-wrap"><table class="cl-table"><thead><tr><th>Numéro</th><th>Client</th><th>Objet</th><th>Période</th><th>Devis</th><th class="ct-r">Montant TTC</th><th>Statut</th></tr></thead><tbody>' +
-          rows.map((r) => '<tr><td><a class="cl-name" href="#/contracts/' + r.id + '">' + esc(r.number) + '</a></td><td>' + esc(r.client_name) + '</td><td>' + esc(r.subject || '—') +
+        ? bulk + '<div class="cl-wrap"><table class="cl-table"><thead><tr>' + checkHead + '<th>Numéro</th><th>Client</th><th>Objet</th><th>Période</th><th>Devis</th><th class="ct-r">Montant TTC</th><th>Statut</th></tr></thead><tbody>' +
+          rows.map((r) => '<tr>' + (isAdmin ? '<td class="cl-checkcol"><input type="checkbox" class="cl-sel ct-sel" value="' + r.id + '" aria-label="Sélectionner ' + esc(r.number) + '"></td>' : '') +
+            '<td><a class="cl-name" href="#/contracts/' + r.id + '">' + esc(r.number) + '</a></td><td>' + esc(r.client_name) + '</td><td>' + esc(r.subject || '—') +
             '</td><td class="ct-period">' + esc(fr(r.start_date)) + ' → ' + esc(fr(r.end_date)) + '</td><td>' + (r.quote_id ? '<a href="#/quotes/' + r.quote_id + '">' + esc(r.quote_number) + '</a>' : '—') +
             '</td><td class="ct-r">' + esc(money(r.amount)) + '</td><td>' + pill(r.display_status) + '</td></tr>').join('') +
           '</tbody></table></div>'
         : '<p class="muted cl-empty">' + (q || status ? 'Aucun contrat ne correspond à la recherche.' : 'Aucun contrat pour le moment.') + '</p>';
+      updateBulk();
     } catch (e) {
       if (my === seq) body.innerHTML = '<div class="alert alert-error">' + esc(e.message) + '</div>';
     }
+  }
+  if (isAdmin) {
+    body.addEventListener('change', (e) => {
+      if (e.target.id === 'ctSelAll') {
+        const on = e.target.checked;
+        body.querySelectorAll('.ct-sel').forEach((cb) => { cb.checked = on; });
+        selected = new Set(on ? rows.map((r) => r.id) : []);
+        updateBulk();
+      } else if (e.target.classList.contains('ct-sel')) {
+        const id = Number(e.target.value);
+        if (e.target.checked) selected.add(id); else selected.delete(id);
+        updateBulk();
+      }
+    });
+    body.addEventListener('click', async (e) => {
+      if (e.target.closest('#ctBulkClear')) {
+        selected.clear();
+        body.querySelectorAll('.ct-sel').forEach((cb) => { cb.checked = false; });
+        updateBulk();
+        return;
+      }
+      if (e.target.closest('#ctBulkDel')) {
+        if (!selected.size) return;
+        if (!(await confirmDialog('Supprimer les ' + selected.size + ' contrats sélectionnés ? Seuls les brouillons et contrats annulés seront supprimés ; les contrats actifs, terminés ou résiliés seront ignorés.', 'Supprimer'))) return;
+        try {
+          const r = await contractsApi.bulkDelete(Array.from(selected));
+          if (r.skipped) toast(r.deleted + ' supprimé(s), ' + r.skipped + ' ignoré(s) (statut non brouillon)', 'error');
+          else toast(r.deleted + ' contrat(s) supprimé(s)');
+          await load();
+        } catch (err) { toast(err.message, 'error'); }
+      }
+    });
   }
   root.querySelector('#ctQ').addEventListener('input', debounce((e) => { q = e.target.value.trim(); load(); }, 250));
   root.querySelector('#ctSt').addEventListener('change', (e) => { status = e.target.value; load(); });
@@ -50,25 +107,77 @@ export async function renderContractList(root) {
 function printContract(d) {
   const c = d.company || {};
   const cl = d.client || {};
-  const mention = d.status === 'annule' || d.status === 'resilie'
-    ? '<div class="cancel">CONTRAT ' + (d.status === 'annule' ? 'ANNULÉ' : 'RÉSILIÉ') + ' — ' + esc(d.end_reason) + '</div>'
-    : d.status === 'brouillon' ? '<div class="cancel">Document provisoire (brouillon), non signé.</div>' : '';
+  const origin = location.origin;
+  const logoUrl = origin + '/img/logo.png';
+  const cName = c.name || 'À compléter';
+  const cAddr = c.address || 'À compléter';
+  const cPhone = c.phone || 'À compléter';
+  const cEmail = c.email || 'À compléter';
+  const cIfu = c.ifu || 'À compléter';
+  const cRccm = c.rccm || 'À compléter';
+
+  let mention = '';
+  if (d.status === 'annule' || d.status === 'resilie') {
+    mention = '<div class="cancel">CONTRAT ' + (d.status === 'annule' ? 'ANNULÉ' : 'RÉSILIÉ') + ' : ' + esc(d.end_reason) + '</div>';
+  } else if (d.status === 'brouillon') {
+    mention = '<div class="draft-note">Document provisoire (brouillon), non signé.</div>';
+  }
+
   const html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' + esc(d.number) + '</title><style>' +
-    'body{font-family:Arial,sans-serif;font-size:12px;color:#0A1008;margin:24px}h1{font-size:22px;margin:0 0 4px;color:#157A00}h2{font-size:14px;margin:20px 0 6px}' +
-    '.top{display:flex;justify-content:space-between;gap:24px;margin-bottom:22px}.box{line-height:1.5}' +
-    'table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}th{background:#e9f7e4;width:30%}' +
-    '.clauses{white-space:pre-wrap;line-height:1.55}.cancel{color:#A12222;font-weight:bold;margin-top:14px}' +
-    '.sign{display:flex;gap:40px;margin-top:40px}.sign div{flex:1;border-top:1px solid #0A1008;padding-top:6px;min-height:90px}</style></head><body>' +
-    '<div class="top"><div class="box"><strong style="font-size:15px">' + esc(c.name) + '</strong><br>' + esc(c.address) + '<br>Tél. ' + esc(c.phone) + ' — ' + esc(c.email) +
-    '<br>IFU : ' + esc(c.ifu) + ' — RCCM : ' + esc(c.rccm) + '</div>' +
-    '<div class="box" style="text-align:right"><h1>CONTRAT ' + esc(d.number) + '</h1>Établi le ' + esc(fr(String(d.created_at || '').slice(0, 10))) + (d.quote_number ? '<br>Réf. devis ' + esc(d.quote_number) : '') + '</div></div>' +
-    '<h2>Entre les parties</h2><div class="box"><strong>Le prestataire :</strong> ' + esc(c.name) + '<br><strong>Le client :</strong> ' + esc(cl.name) +
-    (cl.contact_name ? ', représenté par ' + esc(cl.contact_name) : '') + (cl.address ? '<br>' + esc(cl.address) : '') + (cl.city ? ', ' + esc(cl.city) : '') + (cl.ifu ? '<br>IFU : ' + esc(cl.ifu) : '') + '</div>' +
-    '<h2>Objet et conditions</h2><table><tr><th>Objet</th><td>' + esc(d.subject) + '</td></tr><tr><th>Date de début</th><td>' + esc(fr(d.start_date)) +
-    '</td></tr><tr><th>Date de fin</th><td>' + esc(fr(d.end_date)) + '</td></tr><tr><th>Montant TTC</th><td><strong>' + esc(money(d.amount)) + '</strong></td></tr></table>' +
-    (d.clauses ? '<h2>Clauses</h2><div class="clauses">' + esc(d.clauses) + '</div>' : '') + mention +
-    '<div class="sign"><div>Pour le prestataire<br>(nom, date, signature)</div><div>Pour le client<br>« Lu et approuvé » (nom, date, signature)</div></div>' +
-    '</body></html>';
+    '@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:#0A1008;margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;line-height:1.55}' +
+    '.page{max-width:780px;margin:0 auto;padding:0;min-height:256mm;display:flex;flex-direction:column}' +
+    '.brand{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:14px;padding-bottom:12px;border-bottom:1.5px solid #157A00}' +
+    '.co-name{font-size:15px;font-weight:700;margin-bottom:3px}' +
+    '.co-lines{color:#222;font-size:11px}' +
+    '.logo{max-height:60px;max-width:180px;object-fit:contain}' +
+    '.doc-title{text-align:center;font-size:22px;font-weight:800;color:#157A00;margin:16px 0 4px;letter-spacing:.02em}' +
+    '.doc-sub{text-align:center;font-size:11.5px;color:#555;margin-bottom:18px}' +
+    'h2{font-size:13px;font-weight:700;color:#157A00;margin:16px 0 6px}' +
+    '.parties-box{background:#f7faf5;border:1px solid #d8e0d4;border-radius:6px;padding:12px 14px;margin-bottom:14px}' +
+    '.parties-box .party{margin-bottom:6px}.parties-box .party:last-child{margin-bottom:0}' +
+    '.parties-box .role{font-weight:700;color:#157A00}' +
+    'table.meta{width:100%;border-collapse:collapse;margin:6px 0 14px}' +
+    'table.meta td{padding:6px 8px;border:1px solid #d8e0d4}.meta-lbl{width:32%;font-weight:600;background:#f7faf5;color:#222}' +
+    '.clauses{white-space:pre-wrap;line-height:1.6;text-align:justify;margin:6px 0 14px}' +
+    '.cancel{color:#A12222;font-weight:700;margin:12px 0;padding:8px 10px;border:1px solid #e6b8b8;background:#fdeeee;border-radius:4px}' +
+    '.draft-note{color:#8a5a00;font-weight:700;margin:12px 0;padding:8px 10px;border:1px solid #f0d9a8;background:#fff6e4;border-radius:4px}' +
+    '.sign-row{display:flex;gap:32px;margin-top:auto;padding-top:30px;page-break-inside:avoid;break-inside:avoid}' +
+    '.sign-col{flex:1;text-align:center;font-size:11px}' +
+    '.sign-col .role{font-weight:700;margin-bottom:2px}' +
+    '.sign-col .line{border-top:1px solid #0A1008;margin-top:56px;padding-top:5px;color:#555}' +
+    '.foot{margin-top:18px;border-top:1.5px solid #157A00;padding-top:8px;font-size:10px;color:#555;text-align:center}' +
+    '</style></head><body><div class="page">' +
+    '<header class="brand">' +
+      '<div><div class="co-name">' + esc(cName) + '</div><div class="co-lines">' + esc(cAddr) + '<br>Tél. ' + esc(cPhone) + ' | ' + esc(cEmail) +
+      '<br>IFU : ' + esc(cIfu) + ' | RCCM : ' + esc(cRccm) + '</div></div>' +
+      '<div><img class="logo" src="' + logoUrl + '" alt="Logo"></div>' +
+    '</header>' +
+    '<h1 class="doc-title">CONTRAT DE PRESTATION</h1>' +
+    '<div class="doc-sub">Référence : ' + esc(d.number) + (d.quote_number ? ' | Devis lié : ' + esc(d.quote_number) : '') + ' | Établi le ' + esc(fr(String(d.created_at || '').slice(0, 10))) + '</div>' +
+    '<h2>Entre les parties</h2>' +
+    '<div class="parties-box">' +
+      '<div class="party"><span class="role">Le prestataire :</span> ' + esc(cName) + ', ' + esc(cAddr) + ' (IFU : ' + esc(cIfu) + ')</div>' +
+      '<div class="party"><span class="role">Le client :</span> ' + esc(cl.name || '—') +
+        (cl.contact_name ? ', représenté par ' + esc(cl.contact_name) : '') +
+        (cl.address ? ', ' + esc(cl.address) : '') + (cl.city ? ', ' + esc(cl.city) : '') +
+        (cl.ifu ? ' (IFU : ' + esc(cl.ifu) + ')' : '') + '</div>' +
+    '</div>' +
+    '<h2>Conditions principales</h2>' +
+    '<table class="meta">' +
+      '<tr><td class="meta-lbl">Objet de la mission</td><td>' + esc(d.subject) + '</td></tr>' +
+      '<tr><td class="meta-lbl">Date de début</td><td>' + esc(fr(d.start_date)) + '</td></tr>' +
+      '<tr><td class="meta-lbl">Date de fin</td><td>' + esc(fr(d.end_date)) + '</td></tr>' +
+      '<tr><td class="meta-lbl">Montant TTC</td><td><strong>' + esc(money(d.amount)) + '</strong></td></tr>' +
+    '</table>' +
+    (d.clauses ? '<h2>Clauses et dispositions particulières</h2><div class="clauses">' + esc(d.clauses) + '</div>' : '') +
+    mention +
+    '<div class="sign-row">' +
+      '<div class="sign-col"><div class="role">Le prestataire</div><div>(' + esc(cName) + ')</div><div class="line">Nom, date et signature</div></div>' +
+      '<div class="sign-col"><div class="role">Le client</div><div>(' + esc(cl.name || '—') + ')</div><div class="line">« Lu et approuvé », nom, date et signature</div></div>' +
+    '</div>' +
+    '<footer class="foot">' + esc(cPhone) + ' | ' + esc(cEmail) + ' | IFU ' + esc(cIfu) + ' | RCCM ' + esc(cRccm) + '</footer>' +
+    '</div></body></html>';
+
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.appendChild(f);
@@ -80,7 +189,7 @@ function printContract(d) {
     f.contentWindow.focus();
     f.contentWindow.print();
     setTimeout(() => f.remove(), 1000);
-  }, 300);
+  }, 600);
 }
 
 /* ---------- Fiche ---------- */
@@ -208,7 +317,7 @@ export async function renderContractForm(root, params, query) {
     crumb(cur ? cur.number : 'Nouveau contrat') +
     '<form id="ctForm" class="card cl-form" novalidate>' +
       '<div class="form-grid">' +
-        '<div class="field"><label for="c_client">Client *</label><select id="c_client"' + (locked ? ' disabled' : '') + '><option value="">— Choisir un client —</option>' +
+        '<div class="field"><label for="c_client">Client *</label><select id="c_client"' + (locked ? ' disabled' : '') + '><option value="">Choisir un client...</option>' +
           clients.map((c) => '<option value="' + c.id + '"' + (c.id === selId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>' +
         '<div class="field"><label for="c_subject">Objet *</label><input id="c_subject" maxlength="200" value="' + esc(cur ? cur.subject : '') + '"></div>' +
         '<div class="field"><label for="c_start">Date de début *</label><input id="c_start" type="date" value="' + esc(start) + '"></div>' +

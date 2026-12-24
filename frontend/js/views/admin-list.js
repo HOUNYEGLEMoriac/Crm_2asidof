@@ -118,7 +118,7 @@ export async function renderAdminList(root) {
 
   adminTools.deleteRequests().then((d) => {
     const n = ((d && d.items) || []).length;
-    if (n) $('alBanner').innerHTML = `<a class="al-banner" href="#/deletions"><b>${n}</b> demande(s) de suppression en attente — Examiner</a>`;
+    if (n) $('alBanner').innerHTML = `<a class="al-banner" href="#/deletions"><b>${n}</b> demande(s) de suppression en attente - Examiner</a>`;
   }).catch(() => {});
 
   function syncSortSelect() { const el = $('alSort'); if (el) el.value = state.sort + ':' + state.order; }
@@ -237,8 +237,8 @@ export async function renderAdminList(root) {
     const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Prospects</title>
       <style>body{font-family:Arial,sans-serif;font-size:11px;color:#0A1008}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
       table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 6px;text-align:left}th{background:#e9f7e4}</style></head><body>
-      <h1>2A SIDOF SERVICES — Prospects</h1>
-      <p>Export du ${esc(new Date().toLocaleDateString('fr-FR'))} — ${esc(list.length)} fiche(s)</p>
+      <h1>2A SIDOF SERVICES - Prospects</h1>
+      <p>Export du ${esc(new Date().toLocaleDateString('fr-FR'))} - ${esc(list.length)} fiche(s)</p>
       <table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>
       ${list.map((p) => `<tr><td>${esc(p.company_name)}</td><td>${esc(p.sector || '')}</td><td>${esc(p.country || '')}</td><td>${esc(p.city || '')}</td><td>${esc(QUAL_LABELS[p.qualification_status] || '')}</td><td>${esc(WEB_LABELS[p.website_status] || '')}</td><td>${esc(p.owner_name || '')}</td><td>${esc(fmtDay(p.created_at))}</td></tr>`).join('')}
       </tbody></table></body></html>`;

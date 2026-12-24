@@ -31,4 +31,5 @@ export const contractsApi = {
   update: (id, b) => call('/' + id, { method: 'PUT', body: b }),
   setStatus: (id, status, reason) => call('/' + id + '/status', { method: 'POST', body: { status, reason } }),
   remove: (id) => call('/' + id, { method: 'DELETE' }),
+  bulkDelete: (ids) => call('/bulk', { method: 'POST', body: { ids } }),
 };
